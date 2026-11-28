@@ -85,7 +85,7 @@ The four components run as independent processes or modules, share the tokens, a
 
 ## 3. Core Features
 
-**Status: implemented MVP features are marked ✅; items pending Windows acceptance or limited by Windows APIs are marked ⚠.**
+**The tables below describe the target capabilities of each component. The buildable Python + PySide6 version covers only part of them; the actual scope is listed in 3.5 "Implementation boundary". A ✅ means the capability exists in the earlier Go implementation, not that the current Python build provides it.**
 
 ### 3.1 Dock
 
@@ -126,7 +126,26 @@ The four components run as independent processes or modules, share the tokens, a
 | Event sources | Music, download progress, timers, notification summaries | ✅ Local API supports media/download/timer/custom; system media session pending |
 | Third-party access | Local interface allowing other programs to push status | ✅ Loopback only (127.0.0.1) |
 
-### 3.5 Explicitly out of scope
+### 3.5 Implementation boundary (Python + PySide6)
+
+The repository also keeps an earlier Go implementation (moved wholesale to `attic/go-2026-11/`, including `internal/` and `cmd/`), which **is not part of the current build**; `desop.spec` packages the Python implementation under `desop/`. Judged by what the code actually renders and responds to:
+
+| Capability | Current Python version |
+|---|---|
+| Dock magnification and running indicator | Implemented: colour blocks scale by pointer distance and running dots come from a process snapshot; real application icons are not loaded |
+| Dock click-to-launch, position change, auto-hide | Not implemented: no click handling, window fixed at the bottom |
+| Menu bar time and date | Implemented |
+| Menu bar global menu, battery, network, volume, tray consolidation | Not implemented |
+| Desktop widgets (clock, system status, notes, weather, drag layout) | Not implemented: only configuration switches, no widget window |
+| Dynamic island window and local interface | Basic window and `127.0.0.1` event interface implemented |
+| Island event text rendering and expand animation | Not implemented: events reach the controller, but the UI shows no title or progress |
+| Settings window and tray switches | Component switches and configuration saving implemented |
+| Performance budget (CPU, memory, frame rate) | Not measured; requires a Windows physical machine per `docs/ACCEPTANCE.md` |
+| Windows physical-machine acceptance | Not done: only the Windows 11 VM run of `scripts/acceptance.ps1` passes 8/8 |
+
+**Conclusion**: the current version is a buildable, launchable MVP skeleton, not a feature-complete desktop suite. Capabilities marked "Not implemented" above are planned and do not count as done.
+
+### 3.6 Explicitly out of scope
 
 - No wallpaper engine or animated wallpapers;
 - No forced window-effect injection;
@@ -137,17 +156,17 @@ The four components run as independent processes or modules, share the tokens, a
 
 ## 4. Core Characteristics
 
-**Status: implementation is in place; evidence is source code and automated tests. Performance and GUI evidence still require Windows acceptance.**
+**Status: the five items below are design constraints and implementation targets. The actual coverage of the Python version is listed in 3.5; anything not covered there is planned and must not be treated as available because of this section.**
 
 ### Highlight 1: Zero system changes, uninstall restores everything
 
 - **Implementation**: no system directories, no shell replacement, no explorer injection. Autostart writes only one HKCU Run value, removable by the uninstall script.
-- **Evidence**: `internal/win32/app_windows.go`, `scripts/uninstall.ps1`, `docs/ACCEPTANCE.md`.
+- **Evidence**: `attic/go-2026-11/internal/win32/app_windows.go`, `scripts/uninstall.ps1`, `docs/ACCEPTANCE.md`.
 
 ### Highlight 2: One token set, four consistent components
 
 - **Implementation**: radii, spacing, blur, opacity, motion and fonts are defined centrally; components only read.
-- **Evidence**: `internal/tokens/tokens.go` and `internal/tokens/tokens_test.go`.
+- **Evidence**: `attic/go-2026-11/internal/tokens/tokens.go` and `attic/go-2026-11/internal/tokens/tokens_test.go`.
 
 ### Highlight 3: Performance budget as a release gate
 
@@ -157,12 +176,12 @@ The four components run as independent processes or modules, share the tokens, a
 ### Highlight 4: Selectable components, no bundling
 
 - **Implementation**: four independent component switches in config, CLI, tray and settings window.
-- **Evidence**: `internal/config/config_test.go`, `internal/app/settings_test.go`, and the Windows acceptance checklist.
+- **Evidence**: `attic/go-2026-11/internal/config/config_test.go`, `attic/go-2026-11/internal/app/settings_test.go`, and the Windows acceptance checklist.
 
 ### Highlight 5: Reuse system capabilities first
 
 - **Implementation**: request DWM system acrylic first; degrade to translucent GDI drawing when unsupported.
-- **Evidence**: `DwmSetSystemBackdrop` and `SetLayeredWindowAttributes` in `internal/win32/win32_windows.go`.
+- **Evidence**: `DwmSetSystemBackdrop` and `SetLayeredWindowAttributes` in `attic/go-2026-11/internal/win32/win32_windows.go`.
 
 ---
 
@@ -285,6 +304,8 @@ Config file: `%APPDATA%\Desop\config.json`; created on first launch. Component t
 
 ## 10. API and Module Reference
 
+The table lists the module layout of the earlier Go implementation; every path sits under `attic/go-2026-11/` and is not part of the current build. For the actual scope of the Python version see 3.5.
+
 | Module | Responsibility | Status |
 |---|---|---|
 | `internal/tokens` | Single definition of radii, shadows and motion | ✅ |
@@ -303,8 +324,8 @@ Local API: `POST http://127.0.0.1:17890/event`, `POST /dismiss`, `GET /health`. 
 
 ```text
 Desop/
-├── cmd/desop/          # entry point and CLI
-├── internal/           # tokens, config, four component cores, Win32 layer
+├── desop/              # Python modules (current implementation)
+├── attic/go-2026-11/   # earlier Go implementation: cmd/ entry point, internal/ components and Win32 layer (not built)
 ├── docs/               # BUILD / INSTALL / ACCEPTANCE
 ├── scripts/            # build/check/install/uninstall
 ├── release/            # build output (gitignore)

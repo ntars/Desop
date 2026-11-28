@@ -18,7 +18,7 @@ from .services import request_json, system_summary
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="desop",
-        description="Desop - macOS desktop layer written in Python",
+        description="Desop - macOS-style desktop layer for Windows written in Python",
     )
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument(

@@ -95,7 +95,7 @@
 
 ## 三、核心功能
 
-**当前状态：已实现 MVP 功能以 ✅ 标注；待实机验收或受 Windows 接口限制的能力以 ⚠ 标注。**
+**下表描述各组件的目标能力。当前可构建的 Python + PySide6 版本只覆盖其中一部分，实际范围以 3.5「实现边界」为准；表中的 ✅ 表示该能力在早期 Go 实现中存在，不代表当前 Python 构建已具备。**
 
 ### 3.1 Dock 栏
 
@@ -136,7 +136,26 @@
 | 事件接入 | 音乐播放、下载进度、通知摘要、计时器 | ✅ 本地 API 支持 media/download/timer/custom；系统媒体会话未接入 |
 | 第三方接入 | 提供本地接口，允许其他程序推送状态 | ✅ 仅监听 127.0.0.1 |
 
-### 3.5 明确不做
+### 3.5 实现边界（Python + PySide6 版本）
+
+仓库同时保留早期 Go 实现（已整体移入 `attic/go-2026-11/`，含 `internal/` 与 `cmd/`），**不参与当前构建**；`desop.spec` 打包的是 `desop/` 下的 Python 实现。按代码实际渲染与响应的范围：
+
+| 能力 | 当前 Python 版本 |
+|---|---|
+| Dock 放大与运行指示 | 已实现：按指针距离放大色块，按进程快照画运行点；不加载真实应用图标 |
+| Dock 点击启动、位置切换、自动隐藏 | 未实现：无点击处理，窗口固定在底部 |
+| 顶部栏时间与日期 | 已实现 |
+| 顶部栏全局菜单、电量、网络、音量、托盘收纳 | 未实现 |
+| 桌面小组件（时钟、系统状态、便签、天气、拖拽布局） | 未实现：只有配置开关，没有组件窗口 |
+| 灵动岛窗口与本地接口 | 已实现基础窗口与 `127.0.0.1` 事件接口 |
+| 灵动岛事件文本渲染、展开动效 | 未实现：事件进入控制器，界面不显示标题与进度 |
+| 设置窗口与托盘开关 | 已实现组件开关与配置保存 |
+| 性能预算（CPU、内存、帧率） | 未实测，需 Windows 实机按 `docs/ACCEPTANCE.md` 测量 |
+| Windows 实机验收 | 未完成：仅 Windows 11 虚拟机的 `scripts/acceptance.ps1` 8/8 PASS |
+
+**结论**：当前版本是可构建、可启动的 MVP 骨架，不是功能完整的桌面套装。上表中标为「未实现」的能力属于规划中，不计入已完成。
+
+### 3.6 明确不做
 
 - 不做壁纸引擎与动态壁纸（未来可扩展）；
 - 不做窗口特效强制注入；
@@ -147,17 +166,17 @@
 
 ## 四、核心特性
 
-**当前状态：实现已落地，证据以源码与自动化测试为主；性能与 GUI 证据待 Windows 实机补齐。**
+**当前状态：以下五条是设计约束与实现目标。Python 版本的实际覆盖范围见 3.5；未覆盖的部分属于规划中，不能据本节认为已经可用。**
 
 ### 亮点一：零系统改动，卸载即还原
 
 - **实现方式**：不写系统目录、不替换 shell、不注入 explorer；开机自启仅写 HKCU Run 一个值，可由卸载脚本删除。
-- **证据**：`internal/win32/app_windows.go`、`scripts/uninstall.ps1`、`docs/ACCEPTANCE.md`（卸载验收项）。
+- **证据**：`attic/go-2026-11/internal/win32/app_windows.go`、`scripts/uninstall.ps1`、`docs/ACCEPTANCE.md`（卸载验收项）。
 
 ### 亮点二：一套设计令牌，四个组件风格一致
 
 - **实现方式**：圆角、间距、模糊、透明度、动效与字体集中定义，组件只读。
-- **证据**：`internal/tokens/tokens.go` 与 `internal/tokens/tokens_test.go`。
+- **证据**：`attic/go-2026-11/internal/tokens/tokens.go` 与 `attic/go-2026-11/internal/tokens/tokens_test.go`。
 
 ### 亮点三：性能预算作为发布门槛
 
@@ -167,12 +186,12 @@
 ### 亮点四：组件可选，不做捆绑
 
 - **实现方式**：四个组件配置独立，CLI、托盘与设置窗口可分别开关。
-- **证据**：`internal/config/config_test.go`、`internal/app/settings_test.go` 与 Windows 实机验收清单。
+- **证据**：`attic/go-2026-11/internal/config/config_test.go`、`attic/go-2026-11/internal/app/settings_test.go` 与 Windows 实机验收清单。
 
 ### 亮点五：复用系统能力优先，不硬造
 
 - **实现方式**：优先请求 DWM 系统亚克力；不支持时退化为半透明 GDI 绘制。
-- **证据**：`internal/win32/win32_windows.go` 的 `DwmSetSystemBackdrop` 与 `SetLayeredWindowAttributes`。
+- **证据**：`attic/go-2026-11/internal/win32/win32_windows.go` 的 `DwmSetSystemBackdrop` 与 `SetLayeredWindowAttributes`。
 
 ---
 
@@ -332,6 +351,8 @@ desop selftest
 
 ## 十、API 与模块说明
 
+下表列出早期 Go 实现的模块划分，路径均位于 `attic/go-2026-11/` 下，不参与当前构建；Python 版本的实际范围见 3.5。
+
 | 模块 | 职责 | 状态 |
 |---|---|---|
 | `internal/tokens` | 圆角、阴影、动效曲线唯一定义 | ✅ |
@@ -350,9 +371,8 @@ desop selftest
 
 ```text
 Desop/
-├── desop/              # Python 模块（新实现）
-├── cmd/desop/          # 程序入口与 CLI（旧 Go 实现）
-├── internal/           # tokens、config、四组件逻辑、Win32 层（旧 Go 实现）
+├── desop/              # Python 模块（当前实现）
+├── attic/go-2026-11/   # 早期 Go 实现：cmd/ 入口、internal/ 组件与 Win32 层（不参与构建）
 ├── docs/               # BUILD / INSTALL / ACCEPTANCE
 ├── scripts/            # build/check/install/unpack（含 Python 版本）
 ├── release/            # 构建产物（gitignore）

@@ -98,5 +98,31 @@
         "不包含调试符号"
       ]
     }
+  ],
+  "items": [
+    {
+      "id": "D-0001",
+      "title": "Python 为唯一实现，Go 树归档不删除",
+      "date": "2026-11-29",
+      "status": "approved",
+      "summary": "确认 Python + PySide6 为 Desop 唯一实现语言；Go 源码树已归档至 attic/go-2026-11/，不删除以保留测试参照",
+      "details": [
+        "Go 树已移至 attic/go-2026-11/，不再参与构建",
+        "归档保留 10 个 *_test.go 文件供 M1 测试迁移参考",
+        "所有新开发使用 Python，Go 代码仅作为历史参照"
+      ],
+      "alternatives": [
+        "完全删除 Go 树",
+        "同时维护两套实现"
+      ],
+      "rationale": [
+        "Go 测试是 M1 阶段测试迁移的唯一参照物",
+        "删除后无法还原历史实现细节"
+      ],
+      "constraints": [
+        "归档目录不参与构建和打包",
+        "新代码不得引用 Go 实现"
+      ]
+    }
   ]
 }
