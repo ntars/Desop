@@ -1,6 +1,8 @@
 # Desop
 
-**Windows 端桌面美化套装：仿 macOS 桌面样式，提供 dock 栏、顶部栏、桌面小组件、灵动岛等元素。全部用 Python 实现。**
+**为 Windows 提供一套 macOS 风格的桌面：底部程序坞、顶部菜单栏、桌面小组件与灵动岛，四个部件均可单独开关。不替换系统组件、不注入系统进程，出现异常时关闭即可恢复，卸载后桌面原样还原。**
+
+多数美化方案需替换系统组件或在系统进程中注入代码，一旦出错往往只能重装。Desop 仅作为普通程序运行，不介入系统本身：出现异常时关闭即可。
 
 > **当前状态：首个可构建版本 / Buildable MVP。** Windows 10/11 用户态实现已落地（纯 Python + PySide6）。构建与运行见 [`docs/BUILD.md`](docs/BUILD.md)、[`docs/INSTALL.md`](docs/INSTALL.md)；Windows 实机验收见 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)。
 
@@ -18,9 +20,9 @@
 
 ## 一、项目名称与定位
 
-> **仓库描述 / Description**：`Desop：Windows 端仿 macOS 桌面美化套装，dock、顶部栏、小组件与灵动岛，纯 Python 用户态实现 | A Windows desktop beautification suite with a macOS-style dock, menu bar, widgets and dynamic island, in Python.`
+> **仓库描述 / Description**：`Desop：为 Windows 提供一套 macOS 风格的桌面——底部程序坞、顶部菜单栏、桌面小组件与灵动岛，四个部件均可单独开关，不替换系统组件、不注入系统进程。 | Desop: a macOS-style desktop for Windows — dock, menu bar, desktop widgets and dynamic island, each switchable on its own, with no system components replaced and no processes injected.`
 
-**话题标签**（20 个，仅英文）：`windows`, `desktop-customization`, `dock`, `menubar`, `desktop-widgets`, `dynamic-island`, `macos-style`, `python`, `pyside6`, `user-mode`, `theming`, `wallpaper`, `taskbar`, `ui`, `desktop-environment`, `windows-10`, `windows-11`, `beautification`, `desktop-app`, `open-source`
+**话题标签**（20 个，仅英文）： `beautification` `desktop-customization` `desktop-environment` `desktop-widgets` `dock` `dynamic-island` `lightweight` `macos-style` `menubar` `no-admin` `pyside6` `python` `qt` `taskbar` `theming` `user-mode` `windows` `windows-10` `windows-11` `windows-desktop`
 
 **名称**：Desop。取 Desktop 的 Des 与 op（operation / 操作层）——桌面操作层。
 
@@ -232,7 +234,7 @@
 
 ## 六、技术栈与依赖清单
 
-**技术选型已确定：Python 3.10+ + PySide6（Qt for Python）+ 公开 Win32 API，零第三方运行时依赖。**
+**技术选型已确定：Python 3.10+ + PySide6（Qt for Python）+ 公开 Win32 API；运行时依赖仅 PySide6、psutil、Pillow 三项，构建期使用 PyInstaller。**
 
 | 约束 | 内容 |
 |---|---|
@@ -410,7 +412,7 @@ Desop/
 
 1. **已有可构建代码**：Python + PySide6 Windows 用户态实现。
 2. **已有构建与部署脚本**：`scripts/build_desop.py`、`scripts/check.sh`、Shell 安装/卸载。
-3. **Windows 实机验收待执行**：本仓库在 macOS 环境中完成逻辑测试与交叉编译，但 GUI/DPI/性能必须由 Windows 实机证明。
+3. **Windows 实机验收待执行**：逻辑测试在 macOS 上完成，Windows 11 虚拟机的 `scripts/acceptance.ps1` 已 8/8 PASS；但 GUI/DPI/性能仍需 Windows 物理机证明。
 
 ### 15.2 已识别的设计限制
 

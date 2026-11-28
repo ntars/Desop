@@ -2,9 +2,11 @@
 
 # Desop
 
-**A desktop beautification suite for Windows: recreate the macOS desktop feel on Windows with a dock, a menu bar, desktop widgets, a dynamic island and more.**
+**A macOS-style desktop for Windows: a bottom dock, a top menu bar, desktop widgets and a dynamic island, each of which can be switched on or off independently. No system components replaced, no processes injected; on failure, closing it restores everything, and uninstalling leaves the desktop as it was.**
 
-> **Status: Buildable MVP.** A Windows 10/11 user-mode implementation is available (pure Go standard library, zero third-party runtime dependencies). See [`docs/BUILD.md`](docs/BUILD.md), [`docs/INSTALL.md`](docs/INSTALL.md), and the [Windows acceptance checklist](docs/ACCEPTANCE.md).
+Most beautification tools replace system components or inject code into system processes, and a failure often means a reinstall. Desop runs only as an ordinary program and never intervenes in the system itself: on failure, close it.
+
+> **Status: Buildable MVP.** A Windows 10/11 user-mode implementation is available (Python 3.10+ and PySide6, no system patches). See [`docs/BUILD.md`](docs/BUILD.md), [`docs/INSTALL.md`](docs/INSTALL.md), and the [Windows acceptance checklist](docs/ACCEPTANCE.md).
 
 ![Status](https://img.shields.io/badge/status-buildable%20MVP-2ea44f?style=flat-square)
 [![GitHub license](https://img.shields.io/github/license/ntars/Desop?style=flat-square)](./LICENSE)
@@ -20,9 +22,9 @@
 
 ## 1. Name and Positioning
 
-> **仓库描述 / Description**：`Desop —— Windows 端桌面美化套装：把 macOS 桌面观感复刻到 Windows，提供 dock 栏、顶部栏、桌面小组件与灵动岛 | A Windows desktop beautification suite: macOS-style dock, menu bar, widgets and dynamic island. Buildable MVP.`
+> **仓库描述 / Description**：`Desop：为 Windows 提供一套 macOS 风格的桌面——底部程序坞、顶部菜单栏、桌面小组件与灵动岛，四个部件均可单独开关，不替换系统组件、不注入系统进程。 | Desop: a macOS-style desktop for Windows — dock, menu bar, desktop widgets and dynamic island, each switchable on its own, with no system components replaced and no processes injected.`
 >
-> **话题标签 / Topics**（20 个，仅英文）：`beautification`, `desktop-customization`, `desktop-widgets`, `dock`, `dynamic-island`, `macos-style`, `menubar`, `mvp`, `theme`, `ui`, `user-mode`, `windows`, `windows-10`, `windows-11`, `desktop-environment`, `taskbar`, `wallpaper`, `theming`, `windows-desktop`, `concept`
+> **话题标签 / Topics**（20 个，仅英文）： `beautification` `desktop-customization` `desktop-environment` `desktop-widgets` `dock` `dynamic-island` `lightweight` `macos-style` `menubar` `no-admin` `pyside6` `python` `qt` `taskbar` `theming` `user-mode` `windows` `windows-10` `windows-11` `windows-desktop`
 
 
 **Name**: Desop. "Des" from Desktop, "op" for operation layer — the desktop operation layer.
@@ -222,18 +224,18 @@ Uninstalling must restore:
 
 ## 6. Technology Stack and Dependencies
 
-**Selected stack: Go 1.22+ standard library + public Win32 APIs, zero third-party runtime dependencies.**
+**Selected stack: Python 3.10+ with PySide6 (Qt for Python) and public Win32 APIs; runtime dependencies are PySide6, psutil and Pillow only.**
 
 | Constraint | Content |
 |---|---|
 | Runtime | Windows 10 / 11, user mode, no administrator rights |
 | System changes | None. No system directories, no shell replacement |
-| Rendering | Native windows + GDI + DWM system backdrop |
+| Rendering | PySide6 widgets + native window + DWM system backdrop |
 | System interfaces | Public Win32 APIs; read-only status |
 | Local interface | Loopback HTTP on 127.0.0.1, configurable port |
 | Licence | Apache-2.0 (core & API) / MIT (shells) |
 
-Dependencies: zero third-party runtime dependencies; Go toolchain (BSD-3-Clause) is build-only. See [NOTICE](NOTICE).
+Dependencies: PySide6, psutil and Pillow at runtime; PyInstaller at build time. See [NOTICE](NOTICE).
 
 ---
 
@@ -359,9 +361,9 @@ A stable release is blocked until these targets are met.
 
 ### 15.1 Current facts
 
-1. **Buildable code exists**: Windows user-mode implementation using the Go standard library.
+1. **Buildable code exists**: Windows user-mode implementation in Python + PySide6.
 2. **Build and deployment scripts exist**: `scripts/build.sh`, `scripts/check.sh`, PowerShell install/uninstall.
-3. **Windows acceptance is pending**: this repository was validated on macOS with logical tests and cross-compilation; GUI/DPI/performance must be proven on Windows.
+3. **Windows acceptance is pending**: logic tests run on macOS and the Windows 11 VM passes `scripts/acceptance.ps1` 8/8, but GUI, DPI and performance still need a Windows physical machine.
 
 ### 15.2 Identified design limitations
 
