@@ -46,3 +46,8 @@ temp/
 
 # 云盘同步临时文件
 *.baiduyun.uploading.cfg
+
+# 测试生成物
+.coverage
+htmlcov/
+*.egg-info/
