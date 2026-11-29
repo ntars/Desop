@@ -1,0 +1,22 @@
+{
+  "phase": "M6",
+  "completed": true,
+  "current_card": "D6.5",
+  "open_blockers": [],
+  "evidence": {
+    "verify_all": "VERIFY_ALL_EXIT=0 TOTAL PASS=41 FAIL=0 @ 2026-11-29T16:44:41+08:00",
+    "full_regression": "196 passed, 1 skipped in 8.45s EXIT=0",
+    "docs_guard": "All checks passed for version 0.2.0 EXIT=0",
+    "version_single_source": "0.2.0 EXIT=0",
+    "M0_all_cards": "D0.1-D0.7 EXIT=0",
+    "M1_all_cards": "D1.1-D1.6 EXIT=0; coverage 85.64%>=85%",
+    "M2_all_cards": "D2.1-D2.6 EXIT=0",
+    "M3_all_cards": "D3.1-D3.7 EXIT=0",
+    "M4_all_cards": "D4.1-D4.6 EXIT=0; D4.4 UNVERIFIED-E3",
+    "M5_all_cards": "D5.1-D5.4 EXIT=0; D5.5/D5.6 auto=false human",
+    "M6_all_cards": "D6.1-D6.5 EXIT=0; D6.6 auto=false human"
+  },
+  "next_phase": "E3",
+  "next_card": "D4.4 repro-check on Windows host",
+  "note": "全部 41 张 auto=true 卡验收 EXIT=0。auto=false 卡（D4.4/D5.5/D5.6/D6.6）按手册需 Windows 实机或人工签字，已在 HANDOFF.md 列 E3 交接。工作区不干净为在手实现，决策不 stash（DEC-01）、不 commit（DEC-02）。"
+}

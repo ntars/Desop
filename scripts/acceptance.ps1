@@ -1,4 +1,5 @@
 # Desop Windows acceptance helper. Run on a Windows 10/11 machine.
+# Subcommands mirror the Python CLI exactly: desop.exe status | disable <c> | enable <c>.
 param(
   [Parameter(Mandatory = $true)][string]$Exe,
   [switch]$SkipProcessCheck,

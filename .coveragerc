@@ -1,0 +1,6 @@
+[run]
+source = desop.config,desop.layout,desop.models
+
+[report]
+fail_under = 85
+show_missing = True

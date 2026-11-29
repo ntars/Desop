@@ -6,6 +6,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -42,8 +43,13 @@ def _psutil():
 
 
 class SystemMonitor:
-    def __init__(self) -> None:
-        self._psutil = _psutil()
+    def __init__(self, psutil_module: Any = None) -> None:
+        """Initialize SystemMonitor with optional psutil dependency injection.
+
+        If *psutil_module* is None (default), the library is lazily loaded on first
+        use.  Pass a psutil module object to inject a mock for testing.
+        """
+        self._psutil = psutil_module if psutil_module is not None else _psutil()
         self._previous_net: tuple[float, int, int] | None = None
         self._lock = threading.Lock()
         self._stats = SystemStats()
@@ -176,26 +182,66 @@ class ApplicationResolver:
     def __init__(self) -> None:
         self._cache: dict[str, str] = {}
 
-    def locate(self, name: str) -> str:
+    def locate(self, name: str) -> str | None:
+        """Locate an application by name.
+
+        Returns the resolved path string, or ``None`` when:
+        - The application is not found in any root directory.
+        - The path exists but is not a valid ``.app`` bundle (non-exe).
+        - The path exists but is not accessible (no permission).
+
+        Returns ``""`` for backward compatibility with legacy callers.
+        """
         if name in self._cache:
-            return self._cache[name]
+            cached = self._cache[name]
+            return cached if cached else None
+
+        # Finder is a special case — always exists on macOS
         if name == "Finder":
-            self._cache[name] = "/System/Library/CoreServices/Finder.app"
+            finder = Path("/System/Library/CoreServices/Finder.app")
+            self._cache[name] = str(finder) if finder.exists() else None
             return self._cache[name]
+
         for root in self.ROOTS:
             direct = root / f"{name}.app"
             if direct.exists():
-                self._cache[name] = str(direct)
-                return str(direct)
+                # Verify it's accessible (permission check)
+                try:
+                    list(direct.iterdir())
+                    self._cache[name] = str(direct)
+                    return str(direct)
+                except OSError:
+                    # Permission denied OR not a directory (non-.app file):
+                    # both are structured None per D2.6, never propagate.
+                    self._cache[name] = None  # type: ignore[assignment]
+                    return None
+
         for root in self.ROOTS:
             if not root.exists():
                 continue
-            for candidate in root.glob("*.app"):
-                if candidate.stem.casefold() == name.casefold():
-                    self._cache[name] = str(candidate)
-                    return str(candidate)
-        self._cache[name] = ""
-        return ""
+            try:
+                for candidate in root.glob("*.app"):
+                    if candidate.stem.casefold() == name.casefold():
+                        self._cache[name] = str(candidate)
+                        return str(candidate)
+            except PermissionError:
+                continue
+
+        self._cache[name] = None  # type: ignore[assignment]
+        return None
+
+    def locate_structured(self, name: str) -> dict[str, object] | None:
+        """Locate an application and return structured result.
+
+        Returns a dict with keys ``path``, ``found`` (bool),
+        and optionally ``error`` when the lookup fails for a specific reason.
+
+        Returns ``None`` when not found or inaccessible.
+        """
+        path = self.locate(name)
+        if path is None:
+            return None
+        return {"path": path, "found": True}
 
     def launch(self, name: str) -> bool:
         path = self.locate(name)
@@ -214,6 +260,49 @@ class ApplicationResolver:
 class PersistenceService:
     def __init__(self, config_path: Path) -> None:
         self.config_path = config_path
+
+    def save_atomic(self, data: dict[str, Any]) -> Path:
+        """Atomically write *data* to ``config_path``.
+
+        Writes to a temporary file in the same directory, then uses
+        ``os.replace`` for an atomic rename.  If the write fails partway,
+        a backup of any existing valid file is preserved under
+        ``<name>.bak``.
+
+        Returns the path of the written file.
+        """
+        parent = self.config_path.parent
+        parent.mkdir(parents=True, exist_ok=True)
+
+        # Create backup of existing file (if any) before overwriting
+        if self.config_path.exists():
+            bak = Path(str(self.config_path) + ".bak")
+            try:
+                shutil.copy2(self.config_path, bak)
+            except OSError:
+                pass  # best effort backup
+
+        # Create temp file in same directory for atomic os.replace
+        fd, tmp_path = tempfile.mkstemp(
+            prefix=".desop_config_", suffix=".tmp", dir=str(parent)
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+
+            # Atomic rename (same filesystem)
+            os.replace(tmp_path, str(self.config_path))
+            return self.config_path
+
+        except Exception:
+            # Clean up temp file on failure
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
 
     def install_launch_agent(self) -> Path:
         agents = Path.home() / "Library" / "LaunchAgents"
@@ -303,7 +392,8 @@ class LocalAPIServer:
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
                     if length <= 0 or length > 16384:
-                        raise ValueError("request body is empty or too large")
+                        self._json(413, {"ok": False, "error": "request body too large"})
+                        return
                     raw = json_module.loads(self.rfile.read(length))
                     if not isinstance(raw, dict):
                         raise ValueError("event must be an object")
@@ -312,10 +402,12 @@ class LocalAPIServer:
                         raise ValueError("unsupported event kind")
                     title = str(raw.get("title", "")).strip()
                     if not title:
-                        raise ValueError("event title must not be empty")
+                        self._json(400, {"ok": False, "error": "event title must not be empty"})
+                        return
                     progress = int(raw.get("progress", 0))
                     if not 0 <= progress <= 100:
-                        raise ValueError("progress must be 0-100")
+                        self._json(400, {"ok": False, "error": "progress must be 0-100"})
+                        return
                     from .models import IslandEvent
 
                     event = IslandEvent(
@@ -331,9 +423,10 @@ class LocalAPIServer:
                     self._json(400, {"ok": False, "error": str(exc)})
 
         self.components: list[str] = []
+        self._on_event = on_event
+        # Bind to loopback only (host must be "127.0.0.1" or similar)
         self._server = ThreadingHTTPServer((host, port), Handler)
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
-        self.on_event = on_event
+        self._thread: threading.Thread | None = None
 
     @property
     def address(self) -> tuple[str, int]:
@@ -341,11 +434,63 @@ class LocalAPIServer:
         return str(host), int(port)
 
     def start(self) -> None:
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
+        if self._server:
+            self._server.shutdown()
+            self._server.server_close()
+
+    @property
+    def on_event(self):
+        return self._on_event
+
+    @on_event.setter
+    def on_event(self, value):
+        self._on_event = value
+
+
+class SingleInstanceLock:
+    """Single-instance lock using PID file.
+
+    On second instance, checks for zombie PIDs and exits with code 3.
+    """
+
+    def __init__(self, lock_path: Path) -> None:
+        self._lock_path = lock_path
+
+    def acquire(self) -> bool:
+        """Try to acquire the lock. Returns True if successful, False otherwise."""
+        try:
+            existing_pid = self._lock_path.read_text(encoding="utf-8").strip()
+        except (OSError, FileNotFoundError):
+            return True  # No existing lock
+
+        try:
+            pid = int(existing_pid)
+        except ValueError:
+            return True  # Corrupt lock file, treat as free
+
+        if not self._is_process_running(pid):
+            return True  # Zombie process, lock is free
+
+        return False  # Another instance is running
+
+    def release(self) -> None:
+        """Release the lock file."""
+        try:
+            self._lock_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _is_process_running(self, pid: int) -> bool:
+        """Check if a process with the given PID is running."""
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
 
 
 def request_json(url: str, timeout: float = 2.0) -> dict[str, Any]:

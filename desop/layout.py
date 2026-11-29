@@ -110,3 +110,21 @@ def lerp(start: float, end: float, factor: float) -> float:
 def ease_out_cubic(value: float) -> float:
     value = clamp(value, 0.0, 1.0)
     return 1.0 - math.pow(1.0 - value, 3)
+
+
+def px_for_dpi(px: float, dpi: int = 72) -> float:
+    """Convert pixels to display-independent points.
+
+    On macOS, the default DPI is 72 (points = pixels).
+    On high-DPI displays, this converts pixel values to points.
+
+    Args:
+        px: Pixel value on the actual display.
+        dpi: Actual display DPI (default: 72).
+
+    Returns:
+        Display-independent point value.
+    """
+    if dpi <= 0:
+        return px
+    return px * (72.0 / dpi)

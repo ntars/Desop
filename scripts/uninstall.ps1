@@ -1,4 +1,5 @@
 # Desop portable uninstall helper. No admin rights, no system files.
+# Removes startup entry, running processes, install dir, and optionally config.
 param(
   [string]$Action = 'uninstall',
   [string]$InstallDir = "$env:LOCALAPPDATA\Desop",

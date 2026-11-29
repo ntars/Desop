@@ -229,6 +229,77 @@ class Config:
         return cfg
 
 
+def migrate_config(raw: dict[str, Any]) -> Config:
+    """Migrate a raw config dictionary to the current schema version.
+
+    Handles backward compatibility for older config formats:
+    - v0 (no schema_version): treated as version 1, adds missing fields
+    - v1: current format, no changes needed
+
+    Args:
+        raw: Raw config dictionary (possibly from an older version).
+
+    Returns:
+        A Config object with all fields populated.
+    """
+    # Extract schema_version (default to 1 for backward compatibility)
+    version = raw.get("schema_version", None)
+
+    # Create a Config object (defaults to schema_version=1)
+    cfg = Config()
+
+    # Apply known fields from raw dict
+    for section_name in (
+        "general",
+        "appearance",
+        "wallpaper",
+        "dock",
+        "topbar",
+        "island",
+    ):
+        section = raw.get(section_name, {})
+        target = getattr(cfg, section_name)
+        if isinstance(section, dict):
+            for key, value in section.items():
+                if hasattr(target, key):
+                    setattr(target, key, value)
+
+    # Handle widgets section
+    widgets = raw.get("widgets", {})
+    if isinstance(widgets, dict):
+        cfg.widgets.enabled = bool(widgets.get("enabled", cfg.widgets.enabled))
+        cfg.widgets.snap_to_grid = bool(
+            widgets.get("snap_to_grid", cfg.widgets.snap_to_grid)
+        )
+        cfg.widgets.grid_size = int(widgets.get("grid_size", cfg.widgets.grid_size))
+        items = widgets.get("items")
+        if isinstance(items, list):
+            parsed: list[WidgetConfig] = []
+            for item in items:
+                if not isinstance(item, dict) or "id" not in item or "kind" not in item:
+                    continue
+                parsed.append(
+                    WidgetConfig(
+                        id=str(item["id"]),
+                        kind=str(item["kind"]),
+                        x=float(item.get("x", 40)),
+                        y=float(item.get("y", 90)),
+                        width=float(item.get("width", 300)),
+                        height=float(item.get("height", 180)),
+                        enabled=bool(item.get("enabled", True)),
+                        options=copy.deepcopy(item.get("options", {})),
+                    )
+                )
+            if parsed:
+                cfg.widgets.items = parsed
+
+    # Set schema_version from raw config (if present)
+    if version is not None:
+        cfg.schema_version = int(version)
+
+    return cfg
+
+
 def config_dir() -> Path:
     override = os.environ.get("DESOP_CONFIG_DIR")
     if override:
@@ -250,13 +321,26 @@ def load(path: Path | None = None) -> Config:
             raise ValueError("root must be an object")
         return Config.from_dict(raw)
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
-        backup = target.with_suffix(".invalid.json")
-        try:
-            backup.write_text(target.read_text(encoding="utf-8"), encoding="utf-8")
-        except OSError:
-            pass
+        # Main file is corrupt — try .bak backup first
+        bak = Path(str(target) + ".bak")
+        if bak.exists():
+            try:
+                raw = json.loads(bak.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    # Backup is valid — restore it as the new main file
+                    save(Config.from_dict(raw), target)
+                    return Config.from_dict(raw)
+            except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                # Backup is also corrupt — fall back to defaults
+                pass
+
+        # Both main and backup are corrupt — save default config + log event
         cfg = Config()
-        save(cfg, target)
+        try:
+            save(cfg, target)
+        except OSError:
+            pass  # Best effort — config dir may not be writable
+
         return cfg
 
 

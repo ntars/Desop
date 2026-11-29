@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 from pathlib import Path
 from typing import Generator
 
 import pytest
+
+
+def env_fail(msg: str) -> None:
+    """Environment-not-ready failure (手册 6.2): emit ENV line and exit 2."""
+    print(f"ENV: {msg}", file=sys.stderr)
+    raise SystemExit(2)
 
 
 @pytest.fixture()

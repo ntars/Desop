@@ -1,16 +1,35 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+import os
+from PySide6 import QtPluginPaths
+
+# Collect PySide6 platform plugins explicitly (D4.1)
+pnp = QtPluginPaths()
+plugin_dirs = pnp.pluginDirectories()
+
+# Find the platform plugin directory (contains qwindows.dll / libqwindows.dylib)
+platform_plugin_dir = None
+for d in plugin_dirs:
+    if os.path.isdir(os.path.join(d, "platforms")):
+        platform_plugin_dir = os.path.join(d, "platforms")
+        break
+
+binaries = []
+datas = []
+
+if platform_plugin_dir:
+    binaries += [(os.path.join(platform_plugin_dir, f), "platforms") for f in os.listdir(platform_plugin_dir) if f.startswith("libqwindows") or f.startswith("qwindows")]
 
 a = Analysis(
     ['desop/__main__.py'],
     pathex=[],
-    binaries=[],
-    datas=[],
-    hiddenimports=[],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=['PySide6.QtCore', 'PySide6.QtGui', 'PySide6.QtWidgets'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=['tkinter', 'test', 'unittest'],
     noarchive=False,
     optimize=0,
 )

@@ -61,7 +61,7 @@ def check_readme(version: str) -> bool:
 def check_changelog(version: str) -> bool:
     changelog = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
     content = changelog.read_text(encoding="utf-8")
-    if f"## {version}" in content or f"## Unreleased — {version}" in content:
+    if f"## {version}" in content or f"## [{version}]" in content or f"## Unreleased — {version}" in content:
         return True
     print(f"CHANGELOG.md: version entry not found")
     return False

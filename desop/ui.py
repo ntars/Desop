@@ -8,6 +8,20 @@ import time
 from pathlib import Path
 from typing import Any
 
+# Windows high-DPI awareness (must be before QApplication creation)
+if sys.platform == "win32":
+    try:
+        import ctypes
+
+        # Set process DPI awareness before any Qt widgets are created
+        _SH_SET_PROCESS_DPI_AWARE = getattr(
+            ctypes.windll.user32, "SetProcessDpiAwareness", None
+        )
+        if _SH_SET_PROCESS_DPI_AWARE:
+            _SH_SET_PROCESS_DPI_AWARE(1)  # USER_DEFAULT_SCREEN_DPI
+    except (AttributeError, OSError):
+        pass
+
 from PySide6.QtCore import Qt, QTimer, QThread
 from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPixmap
 from PySide6.QtWidgets import (
@@ -23,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
+from . import config as config_module
 from .config import Config, load, save
 from .island import IslandController
 from .layout import dock_positions, island_rect
@@ -31,20 +46,64 @@ from .services import (
     ApplicationResolver,
     LocalAPIServer,
     ProcessRegistry,
+    SingleInstanceLock,
     SystemMonitor,
 )
+
+
+def _is_windows() -> bool:
+    return sys.platform == "win32"
+
+
+class _MacOSGlassEffect:
+    """Simulate macOS glass/mica effect on Windows using Qt painting."""
+
+    @staticmethod
+    def paint_glass_background(painter: QPainter, rect: Any, tint: str = "#101419") -> None:
+        """Paint a semi-transparent dark background with subtle gradient."""
+        # Base fill with transparency (macOS dock is ~60-70% opaque)
+        base_color = QColor(tint)
+        if _is_windows():
+            # On Windows, use a gradient to simulate glass/mica
+            from PySide6.QtGui import QLinearGradient
+
+            gradient = QLinearGradient(0, 0, 0, rect.height())
+            # Top (lighter) to bottom (darker) - matches macOS dock appearance
+            gradient.setColorAt(0.0, QColor(tint).lighter(120))
+            gradient.setColorAt(0.5, QColor(tint))
+            gradient.setColorAt(1.0, QColor(tint).darker(110))
+            painter.setBrush(gradient)
+        else:
+            # On macOS, use native blur effect if available (Qt6 handles this)
+            painter.setBrush(QColor(tint))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRect(rect)
 
 
 class DockWindow(QMainWindow):
     def __init__(self, config: Config, parent=None) -> None:
         super().__init__(parent)
         self.config = config
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.StaysOnTopHint
-            | Qt.WindowType.Tool
-        )
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        
+        # Platform-specific window flags
+        if _is_windows():
+            # On Windows: frameless + no taskbar entry + stays on top
+            self.setWindowFlags(
+                Qt.WindowType.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowType.Tool
+            )
+            # Enable translucent background for custom painting
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        else:
+            # On macOS: native frameless with glass effect
+            self.setWindowFlags(
+                Qt.WindowType.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowType.Tool
+            )
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        
         self.setWindowTitle("Desop Dock")
         self.setFixedSize(800, 72)
 
@@ -74,6 +133,9 @@ class DockWindow(QMainWindow):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Draw glass/mica background (platform-specific)
+        _MacOSGlassEffect.paint_glass_background(painter, self.rect(), self.config.appearance.tint)
 
         screen_width = self.width()
         bottom_margin = 48.0
@@ -122,17 +184,46 @@ class TopBarWindow(QMainWindow):
     def __init__(self, config: Config, parent=None) -> None:
         super().__init__(parent)
         self.config = config
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.StaysOnTopHint
-            | Qt.WindowType.Tool
-        )
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        
+        # Platform-specific window flags
+        if _is_windows():
+            # On Windows: frameless + no taskbar entry + stays on top
+            self.setWindowFlags(
+                Qt.WindowType.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowType.Tool
+            )
+            # Enable translucent background for custom painting
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        else:
+            # On macOS: native frameless with glass effect
+            self.setWindowFlags(
+                Qt.WindowType.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowType.Tool
+            )
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        
         self.setWindowTitle("Desop TopBar")
         self.setFixedHeight(48)
 
+        # Platform-specific font rendering
+        if _is_windows():
+            # On Windows, use a font that renders well with GDI/DirectWrite
+            self._clock_font = QFont("Segoe UI", 12)
+            self._date_font = QFont("Segoe UI", 9)
+        else:
+            # On macOS, use native font rendering (CoreText handles this well)
+            self._clock_font = QFont("Helvetica Neue", 12)
+            self._date_font = QFont("Helvetica Neue", 9)
+
         self._clock_label = QLabel("12:00")
         self._date_label = QLabel("2024-01-01")
+        
+        # Apply platform-specific fonts
+        self._clock_label.setFont(self._clock_font)
+        self._date_label.setFont(self._date_font)
+        
         layout = QVBoxLayout()
         layout.addWidget(self._clock_label)
         layout.addWidget(self._date_label)
@@ -154,15 +245,37 @@ class IslandWindow(QMainWindow):
         super().__init__(parent)
         self.config = config
         self.controller = IslandController(expanded=config.island.expanded)
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.StaysOnTopHint
-            | Qt.WindowType.Tool
-        )
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        
+        # Platform-specific window flags
+        if _is_windows():
+            # On Windows: frameless + no taskbar entry + stays on top
+            self.setWindowFlags(
+                Qt.WindowType.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowType.Tool
+            )
+            # Enable translucent background for custom painting
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        else:
+            # On macOS: native frameless with glass effect
+            self.setWindowFlags(
+                Qt.WindowType.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowType.Tool
+            )
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        
         self.setWindowTitle("Desop Island")
 
+        # Platform-specific font rendering
+        if _is_windows():
+            self._label_font = QFont("Segoe UI", 10)
+        else:
+            self._label_font = QFont("Helvetica Neue", 10)
+
         self._label = QLabel("Desop")
+        self._label.setFont(self._label_font)
+        
         layout = QVBoxLayout()
         layout.addWidget(self._label)
         self.setLayout(layout)
@@ -269,9 +382,30 @@ class SettingsDialog(QDialog):
 class SystemTrayIcon(QSystemTrayIcon):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setIcon(self._make_icon())
+        
+        # Platform-specific icon handling
+        if _is_windows():
+            # On Windows, use a larger icon for better visibility in system tray
+            self.setIcon(self._make_windows_icon())
+        else:
+            # On macOS, use native icon rendering
+            self.setIcon(self._make_macos_icon())
 
-    def _make_icon(self) -> QPixmap:
+    def _make_windows_icon(self) -> QPixmap:
+        """Create a Windows-compatible tray icon (larger, higher contrast)."""
+        # Windows system tray icons are typically 16x16 or 32x32
+        pixmap = QPixmap(32, 32)
+        pixmap.fill(QColor("#101419"))
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # Draw a more visible icon for Windows (larger rounded rect with border)
+        painter.setPen(QColor("#FFB45A"))
+        painter.drawRoundedRect(6, 6, 20, 20, 8, 8)
+        painter.end()
+        return pixmap
+
+    def _make_macos_icon(self) -> QPixmap:
+        """Create a macOS-compatible tray icon."""
         pixmap = QPixmap(64, 64)
         pixmap.fill(QColor("#101419"))
         painter = QPainter(pixmap)
@@ -289,9 +423,22 @@ class DesktopApplication:
         self.config_path = config_path
         self.settings_only = settings_only
 
+        # Single instance enforcement (D3.7)
+        lock_path = config_module.config_dir() / "desop.pid"
+        self._lock = SingleInstanceLock(lock_path)
+        if not self._lock.acquire():
+            sys.exit(3)  # Second instance exits with code 3
+
         self.app = QApplication.instance()
         if self.app is None:
             self.app = QApplication(sys.argv)
+        
+        # Platform-specific application settings
+        if _is_windows():
+            # On Windows, set high DPI awareness at the application level
+            self.app.setAttribute(Qt.ApplicationAttribute.AA_EnableHighDpiScaling)
+            self.app.setAttribute(Qt.ApplicationAttribute.AA_UseHighDpiPixmaps)
+        
         self.app.setApplicationName("Desop")
         self.app.setApplicationVersion(__version__)
 
@@ -313,11 +460,14 @@ class DesktopApplication:
             self._island_window = IslandWindow(self.config)
 
         if not self.settings_only and not self._tray_icon:
+            from PySide6.QtWidgets import QMenu
+
             self._tray_icon = SystemTrayIcon()
-            menu = self._tray_icon.contextMenu()
-            action = menu.addAction("Settings")
-            action.triggered.connect(self._show_settings)
-            menu.addAction("Exit").triggered.connect(self.app.quit)
+            tray_menu = QMenu()
+            settings_action = tray_menu.addAction("Settings")
+            settings_action.triggered.connect(self._show_settings)
+            tray_menu.addAction("Exit").triggered.connect(self.app.quit)
+            self._tray_icon.setContextMenu(tray_menu)
             self._tray_icon.show()
 
     def _show_settings(self) -> None:

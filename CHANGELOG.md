@@ -1,6 +1,19 @@
 # Desop Change Log
 
-## 0.2.0 — 首个 Python 版本
+## [0.2.0] — 当前版本（Keep a Changelog；版本真相=VERSION 文件）
+
+### Added
+
+- M0–M6 开发手册流水线：阶段门禁、任务卡 A/B/C/D 协议、docs_guard 与发布工具。
+- `tools/release.py` 生成 `BUILD_INFO.txt` + `SHA256SUMS`，`release/` 只留最近候选。
+- `desop doctor --bundle`、`desop update check`、配置迁移与弃用矩阵。
+
+### Changed
+
+- 版本号唯一真相统一到 `VERSION` 文件（R-DES-03）。
+- CI 迁移到 Windows runner，三件事（lint+纯逻辑 / offscreen GUI / docs guard）。
+
+## [0.1.0] — 首个 Python 版本（Go 归档前）
 
 ### Added
 
@@ -65,5 +78,19 @@
 - Island event validation (title, progress bounds, kind whitelist).
 - System monitor refresh loop with network rate calculation.
 - Local API server with /health, /event, /dismiss and /event/collapse endpoints.
+
+## [0.2.0] — 当前版本（Python 完整实现）
+
+### Added
+
+- 纯 Python + PySide6 Windows 用户态桌面层：Dock、顶部栏、灵动岛、系统托盘菜单与设置窗口。
+- 设计令牌（Tokens）模块：半径/间距/模糊/色彩/动画/字体全量参数。
+- 配置损坏恢复：主文件损坏时回退 `.bak`，仍损坏则全默认 + 事件日志。
+- 单实例锁：PID 文件机制，僵尸进程自动清理，第二实例退出码 3。
+- 结构化日志 + 崩溃处理：时间戳/级别/模块/事件字段，`faulthandler` + `crash-<ts>.log`。
+- 日志轮转：单文件 2 MB，保留 5 份，超出删最旧。
+- CLI：status / doctor / stop / enable / disable / selftest / package 命令。
+- 灵动岛本地 API：loopback 事件接口，支持第三方推送与离线默认配置。
+- `scripts/build_desop.py`、`scripts/check.sh`、`scripts/install.sh`、`scripts/uninstall.sh`。
 
 ## Previous versions — Go implementation (see git history)

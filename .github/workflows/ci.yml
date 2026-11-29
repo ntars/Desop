@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Manual 4.5 D4.6: three jobs (lint+pure-logic tests / offscreen GUI smoke /
+# docs guard) on a Windows runner. No `|| true` — lint failures must fail CI.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint-and-unit-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install pytest pytest-cov ruff
+
+      - name: Lint (ruff)
+        run: python -m ruff check desop/ tools/ scripts/
+
+      - name: Run pure-logic tests (no GUI)
+        run: >-
+          python -m pytest tests/test_config.py tests/test_layout.py
+          tests/test_models.py tests/test_tokens.py
+          tests/test_services_extended.py -q
+
+  gui-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install pytest pytest-cov
+
+      - name: Run offscreen GUI smoke
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests/test_gui_smoke.py -q
+
+  docs-guard:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run docs guard
+        run: python tools/docs_guard.py
