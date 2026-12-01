@@ -1,0 +1,74 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 9
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: 前端依赖
+        run: pnpm --dir ui install --frozen-lockfile
+
+      - name: 构建守护进程（sidecar，必须是 target-triple 命名）
+        run: |
+          cargo build --release --bin desop-watchdog
+          Copy-Item target\release\desop-watchdog.exe binaries\desop-watchdog-x86_64-pc-windows-msvc.exe -Force
+        shell: pwsh
+
+      - name: 门禁
+        run: |
+          cargo run -q -p xtask -- gate
+          cargo run -q -p xtask -- package --check
+        shell: pwsh
+
+      - name: 打包 NSIS + 上传 Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Desop ${{ github.ref_name }}"
+          releaseBody: "见仓库 CHANGELOG。安装包为 NSIS（当前用户安装，无需管理员）。"
+          releaseDraft: true
+          prerelease: false
+          args: --bundles nsis
+
+      - name: 绿色版 zip
+        run: cargo run -q -p xtask -- package --green
+        shell: pwsh
+
+      - name: 上传绿色版
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          draft: true
+          files: dist/Desop-*-portable.zip

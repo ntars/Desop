@@ -1,0 +1,7 @@
+# 验收台账变更记录
+
+格式：日期 | 文件 | 理由 | 操作人
+2026-11-30 | VERSION | 初始化 0.0.1 | lead
+2026-11-30 | xtask/src/main.rs | gate 六项 + sync-version 双格式（TOML/JSON） | lead
+2026-12-01 | xtask/src/main.rs | 新增 package 子命令（--check 八项打包校验 / --green 组装绿色版与 zip），供 T-M7-01/02 门禁使用；不改动既有六项门禁的断言 | lead
+2026-12-01 | build.rs | 缺 sidecar 时用 TAURI_CONFIG 覆盖 bundle.externalBin 再调 tauri_build，避免 `cargo test` 被 tauri-build 的资源缺失拦死；不影响 xtask gate 的任何判据 | lead

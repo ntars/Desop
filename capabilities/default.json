@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Desop 各部件窗口的最小权限集：JSON 参数直接交给 `invoke` 的自定义命令，不需要额外 ACL；这里只放 Tauri core 默认能力。",
+  "windows": ["*"],
+  "permissions": [
+    "core:default"
+  ]
+}
