@@ -1,26 +1,31 @@
-//! 主题系统（M6）。T-M6-01..06。
+//! 主题系统（M6）。T-M6-02..06，规格见手册 §6.13。
 //!
-//! 令牌分两层：
-//! 1. **Rust 侧** `ThemeConfig` 是唯一真源，落盘、能被设置界面改、能被快照复制；
-//! 2. **前端** `ui/src/theme/tokens.ts` 把配置展开成 CSS 变量（`--ds-*`），
-//!    部件只引用变量，不写字面量。
+//! 三层：
+//! 1. **本文件** 的 `ThemeConfig` 是唯一真源，落盘 `<config>/theme.json`（§6.13.3）；
+//! 2. **前端** `ui/src/theme/tokens.ts` 把配置展开成 CSS 变量（`--ds-*`）；
+//! 3. 部件只引用变量，不写字面量。
 //!
-//! 为什么不把 CSS 变量算在 Rust 里直接注入：颜色要在多窗口间同步，
-//! 走 `theme:change` 事件让每个窗口自己 `applyTheme` 更省一次 IPC 往返。
+//! 为什么主题单独落一个文件而不塞在 `config.json` 里：
+//! 用户调色是高频操作（拖滑杆），而 `config.json` 里还有 Dock 项、小组件布局这些
+//! 结构复杂、写坏代价高的数据。分开写，拖滑杆时不会连带改布局文件。
+//!
+//! ## 与旧实现的差别（v3 手册 §6.13.1 / §6.13.2）
+//!
+//! - 预设**只有两套**：浅色 / 深色。原「毛玻璃」「高对比」降级为参数
+//!   （`glassStrength`、`contrastBoost`），不再是与配色互斥的第四、第五套。
+//! - 没有 `custom` 预设。是否被改过由 `is_modified()` 现算，
+//!   不维护 dirty 标记——与预设默认值比对本就是最可靠的判断（§6.13.3）。
+//! - 圆角是 **0–24 连续值**，不是 8/12/16/24 四档。
 
 use serde::{Deserialize, Serialize};
 
-/// 内置主题（T-M6-02）。
+/// 内置主题（§6.13.1：只有两套）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Preset {
     Light,
     #[default]
     Dark,
-    Glass,
-    Contrast,
-    /// 用户手动调过色，不再等于任何内置主题
-    Custom,
 }
 
 impl Preset {
@@ -28,27 +33,21 @@ impl Preset {
         match self {
             Self::Light => "light",
             Self::Dark => "dark",
-            Self::Glass => "glass",
-            Self::Contrast => "contrast",
-            Self::Custom => "custom",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        Some(match s {
+        Some(match s.trim() {
             "light" => Self::Light,
             "dark" => Self::Dark,
-            "glass" => Self::Glass,
-            "contrast" => Self::Contrast,
-            "custom" => Self::Custom,
             _ => return None,
         })
     }
 
-    pub const ALL: [Preset; 4] = [Self::Light, Self::Dark, Self::Glass, Self::Contrast];
+    pub const ALL: [Preset; 2] = [Self::Light, Self::Dark];
 }
 
-/// 动效配置（T-M6-06）。
+/// 动效配置（T-M6-06）。不属于 §6.13.2 的「主题五值」，是 Dock / 灵动岛的动画参数。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MotionConfig {
@@ -60,7 +59,7 @@ pub struct MotionConfig {
     pub island_duration: u32,
     /// 通用过渡时长（ms，0–600）
     pub transition: u32,
-    /// 是否尊重「减少动态效果」（R-DES 无障碍）
+    /// 是否尊重「减少动态效果」
     pub reduce_motion: bool,
 }
 
@@ -85,7 +84,6 @@ impl MotionConfig {
         self.island_duration = self.island_duration.clamp(80, 1000);
         self.transition = self.transition.clamp(0, 600);
         if self.reduce_motion {
-            // 减少动效：过渡归零、岛形变压到最短
             self.transition = 0;
             self.island_duration = 80;
         }
@@ -94,28 +92,38 @@ impl MotionConfig {
 }
 
 /// 完整主题配置。
+///
+/// 可调项对齐两处要求：
+/// - §6.13.2 的五个核心参数（`accent` / `accent_alt` / `background` /
+///   `corner_radius` / `glass_strength`）+ `contrast_boost`；
+/// - T-M6-03/04/05 卡面额外点名的文字色、整体透明度、阴影强度。
+///
+/// 卡面是「唯一执行单元」，所以卡面点名的项不删；§6.13.2 点名的 `accentAlt`
+/// 与 `contrastBoost` 补上。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ThemeConfig {
     pub preset: Preset,
-    /// 主色（界面底色块）
-    pub primary: String,
-    /// 强调色（按钮/选中/焦点）
+    /// 主色：高亮、选中态、进度条、按钮
     pub accent: String,
-    /// 部件背景
+    /// 强调色：通知红点、警告态（§6.13.2 第 2 项）
+    pub accent_alt: String,
+    /// 面板底色
     pub background: String,
-    /// 文字色
+    /// 文字色（T-M6-03）
     pub text: String,
-    /// 次要文字色
+    /// 次要文字色（T-M6-03）
     pub text_muted: String,
-    /// 毛玻璃强度 0–100（T-M6-04）
-    pub blur: u32,
-    /// 整体透明度 30–100（百分比）
+    /// 圆角 0–24px（§6.13.2 第 4 项）
+    pub corner_radius: u32,
+    /// 毛玻璃强度 0–100%（§6.13.2 第 5 项）
+    pub glass_strength: u32,
+    /// 整体透明度 30–100（T-M6-04）
     pub opacity: u32,
-    /// 圆角半径 8/12/16/24（T-M6-05）
-    pub radius: u32,
     /// 阴影强度 0–100（T-M6-05）
     pub shadow: u32,
+    /// 高对比增强（原「高对比主题」降级而来，§6.13.1）
+    pub contrast_boost: bool,
     pub motion: MotionConfig,
 }
 
@@ -126,53 +134,63 @@ impl Default for ThemeConfig {
 }
 
 impl ThemeConfig {
-    /// 四套内置主题的色板（T-M6-02）。
+    /// 两套预设的完整色板。
     pub fn from_preset(p: Preset) -> Self {
-        let (primary, accent, background, text, text_muted, blur, opacity, radius, shadow) = match p
-        {
+        let (
+            accent,
+            accent_alt,
+            background,
+            text,
+            text_muted,
+            corner_radius,
+            glass_strength,
+            opacity,
+            shadow,
+        ) = match p {
+            // 浅色：白底深字、轻阴影、无默认毛玻璃
             Preset::Light => (
-                "#ffffff", "#0a84ff", "#f5f5f7", "#1c1c1e", "#6b6b70", 0, 92, 16, 18,
+                "#0a84ff", "#ff3b30", "#f5f5f7", "#1c1c1e", "#6b6b70", 12, 0, 100, 18,
             ),
+            // 深色：手册 §6.13.3 示例值
             Preset::Dark => (
-                "#1c1c1e", "#0a84ff", "#15171c", "#e6e8ee", "#9aa3b5", 0, 94, 16, 30,
+                "#5b8def", "#f85149", "#1b1e26", "#e6e8ee", "#9aa3b5", 12, 60, 100, 30,
             ),
-            Preset::Glass => (
-                "#ffffff", "#5e9bff", "#22262e", "#f2f5fa", "#b6c0d4", 72, 68, 20, 40,
-            ),
-            Preset::Contrast => (
-                "#000000", "#ffd60a", "#000000", "#ffffff", "#d7d7d7", 0, 100, 8, 0,
-            ),
-            // 自定义沿用深色底，具体值由调用方覆盖
-            Preset::Custom => return Self::default().with_preset(Preset::Custom),
         };
         Self {
             preset: p,
-            primary: primary.into(),
             accent: accent.into(),
+            accent_alt: accent_alt.into(),
             background: background.into(),
             text: text.into(),
             text_muted: text_muted.into(),
-            blur,
+            corner_radius,
+            glass_strength,
             opacity,
-            radius,
             shadow,
+            contrast_boost: false,
             motion: MotionConfig::default(),
         }
     }
 
-    fn with_preset(mut self, p: Preset) -> Self {
-        self.preset = p;
-        self
+    /// 是否与当前预设的默认值有差异（§6.13.3：靠比对，不维护 dirty 标记）。
+    pub fn is_modified(&self) -> bool {
+        let base = Self::from_preset(self.preset);
+        self.accent != base.accent
+            || self.accent_alt != base.accent_alt
+            || self.background != base.background
+            || self.text != base.text
+            || self.text_muted != base.text_muted
+            || self.corner_radius != base.corner_radius
+            || self.glass_strength != base.glass_strength
+            || self.opacity != base.opacity
+            || self.shadow != base.shadow
+            || self.contrast_boost != base.contrast_boost
     }
 
-    /// 夹范围 + 颜色格式校验。非法颜色退回当前预设的默认值，不整块拒绝。
+    /// 夹范围 + 颜色格式校验。非法颜色退回当前预设默认值（§6.13.3：夹紧不静默丢弃，
+    /// 具体提示由前端在拿到返回的 `ThemeConfig` 后比对展示）。
     pub fn normalized(mut self) -> Self {
-        let fallback = Self::from_preset(if self.preset == Preset::Custom {
-            Preset::Dark
-        } else {
-            self.preset
-        });
-        // 逐个取（不能在同一个数组字面量里同时可变与不可变借用 self）
+        let fallback = Self::from_preset(self.preset);
         macro_rules! fix {
             ($field:ident) => {
                 if !valid_color(&self.$field) {
@@ -180,31 +198,17 @@ impl ThemeConfig {
                 }
             };
         }
-        fix!(primary);
         fix!(accent);
+        fix!(accent_alt);
         fix!(background);
         fix!(text);
         fix!(text_muted);
-        self.blur = self.blur.min(100);
+        self.corner_radius = self.corner_radius.min(24);
+        self.glass_strength = self.glass_strength.min(100);
         self.opacity = self.opacity.clamp(30, 100);
-        self.radius = match self.radius {
-            0..=9 => 8,
-            10..=13 => 12,
-            14..=19 => 16,
-            _ => 24,
-        };
         self.shadow = self.shadow.min(100);
         self.motion = self.motion.clone().normalized();
         self
-    }
-
-    /// 用户改了色 → 变成 custom；只改滑杆（模糊/透明度/圆角/阴影/动效）保持原预设。
-    pub fn touched_color(&self, other: &Self) -> bool {
-        self.primary != other.primary
-            || self.accent != other.accent
-            || self.background != other.background
-            || self.text != other.text
-            || self.text_muted != other.text_muted
     }
 }
 
@@ -232,57 +236,135 @@ pub fn valid_color(s: &str) -> bool {
     false
 }
 
-// ───────────────────────── 命令（T-M6-02/03/04/05/06） ─────────────────────────
+// ───────────────────────── 落盘（§6.13.3） ─────────────────────────
+
+/// `<config>/theme.json`。取不到配置目录（极早期调用）时退到当前目录，
+/// 后续有 app handle 的调用会写回正确位置。
+pub fn path(app: &tauri::AppHandle) -> std::path::PathBuf {
+    crate::app::config::config_dir(app)
+        .map(|d| d.join("theme.json"))
+        .unwrap_or_else(|_| std::path::PathBuf::from("theme.json"))
+}
+
+/// 读主题。文件不存在 / 解析失败都回落默认，并保留坏文件做取证。
+pub fn load(app: &tauri::AppHandle) -> ThemeConfig {
+    let p = path(app);
+    let raw = match std::fs::read_to_string(&p) {
+        Ok(s) => s,
+        Err(_) => return ThemeConfig::default(),
+    };
+    match serde_json::from_str::<ThemeConfig>(&raw) {
+        Ok(t) => t.normalized(),
+        Err(e) => {
+            eprintln!("theme.json 解析失败（{}），已重置：{e}", p.display());
+            let _ = std::fs::copy(&p, p.with_extension("json.corrupt"));
+            ThemeConfig::default()
+        }
+    }
+}
+
+/// 原子写：`theme.json.tmp` → rename（R-DES-09）。
+pub fn save(app: &tauri::AppHandle, theme: &ThemeConfig) -> std::io::Result<()> {
+    let p = path(app);
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    let json = serde_json::to_vec_pretty(theme).map_err(std::io::Error::other)?;
+    std::fs::write(&tmp, &json)?;
+    std::fs::rename(&tmp, &p)
+}
+
+// ───────────────────────── 命令（T-M6-02..06） ─────────────────────────
 
 /// 读当前主题。
 #[tauri::command]
-pub fn theme_state() -> ThemeConfig {
-    crate::app::config::load_global().theme
+pub fn theme_state(app: tauri::AppHandle) -> ThemeConfig {
+    load(&app)
 }
 
-/// 写主题：夹范围 → 改过颜色就标 custom → 落盘 → 广播给所有窗口。
+/// 写主题：夹范围 → 落盘 → 广播给所有窗口。
 #[tauri::command]
 pub fn theme_set(app: tauri::AppHandle, theme: ThemeConfig) -> Result<ThemeConfig, String> {
     apply(&app, theme)
 }
 
-/// 切到某套内置主题（动效配置保留用户的）。
+/// 切到某套预设，但**保留用户已经改过的项**（§6.13.3：
+/// 「preset 切换保留已调的五个值，只重置没被用户改过的项」）。
 #[tauri::command]
 pub fn theme_preset(app: tauri::AppHandle, preset: String) -> Result<ThemeConfig, String> {
     let p = Preset::parse(&preset).ok_or_else(|| format!("未知主题：{preset}"))?;
-    let mut next = ThemeConfig::from_preset(p);
-    next.motion = crate::app::config::load_global().theme.motion;
+    let cur = load(&app);
+    let base = ThemeConfig::from_preset(cur.preset);
+    let next = ThemeConfig {
+        preset: p,
+        // 与旧预设默认值不同的项 = 用户改过 → 搬到新预设上
+        accent: keep(cur.accent, base.accent, ThemeConfig::from_preset(p).accent),
+        accent_alt: keep(
+            cur.accent_alt,
+            base.accent_alt,
+            ThemeConfig::from_preset(p).accent_alt,
+        ),
+        background: keep(
+            cur.background,
+            base.background,
+            ThemeConfig::from_preset(p).background,
+        ),
+        text: keep(cur.text, base.text, ThemeConfig::from_preset(p).text),
+        text_muted: keep(
+            cur.text_muted,
+            base.text_muted,
+            ThemeConfig::from_preset(p).text_muted,
+        ),
+        corner_radius: if cur.corner_radius != base.corner_radius {
+            cur.corner_radius
+        } else {
+            ThemeConfig::from_preset(p).corner_radius
+        },
+        glass_strength: if cur.glass_strength != base.glass_strength {
+            cur.glass_strength
+        } else {
+            ThemeConfig::from_preset(p).glass_strength
+        },
+        opacity: if cur.opacity != base.opacity {
+            cur.opacity
+        } else {
+            ThemeConfig::from_preset(p).opacity
+        },
+        shadow: if cur.shadow != base.shadow {
+            cur.shadow
+        } else {
+            ThemeConfig::from_preset(p).shadow
+        },
+        contrast_boost: cur.contrast_boost,
+        motion: cur.motion,
+    };
     apply(&app, next)
 }
 
-/// 恢复默认（深色）。
+/// 用户改过的就留用户的，否则用新预设的。
+fn keep(cur: String, cur_default: String, new_default: String) -> String {
+    if cur != cur_default {
+        cur
+    } else {
+        new_default
+    }
+}
+
+/// 恢复默认（深色），但保留动效偏好。
 #[tauri::command]
 pub fn theme_reset(app: tauri::AppHandle) -> Result<ThemeConfig, String> {
-    // 恢复默认色板，但保留用户的动效偏好（无障碍设置不该被「恢复默认」清掉）
     let next = ThemeConfig {
-        motion: crate::app::config::load_global().theme.motion,
+        motion: load(&app).motion,
         ..ThemeConfig::default()
     };
     apply(&app, next)
 }
 
-/// 主题换色的唯一入口：设置页、快照应用、首次运行向导都走这里。
-pub fn apply(app: &tauri::AppHandle, mut theme: ThemeConfig) -> Result<ThemeConfig, String> {
-    if theme.preset != Preset::Custom
-        && theme.touched_color(&ThemeConfig::from_preset(theme.preset))
-    {
-        theme.preset = Preset::Custom;
-    }
-    theme = theme.normalized();
-    if theme.preset == Preset::Custom
-        && !theme.touched_color(&ThemeConfig::from_preset(Preset::Dark))
-    {
-        // 用户只是把颜色调回深色原样，别硬留在 custom
-        theme.preset = Preset::Dark;
-    }
-    let mut cfg = crate::app::config::load_global();
-    cfg.theme = theme.clone();
-    crate::app::config::save(app, &cfg).map_err(|e| format!("写入配置失败：{e}"))?;
+/// 主题写入的唯一入口：设置页、快照应用、首启向导都走这里。
+pub fn apply(app: &tauri::AppHandle, theme: ThemeConfig) -> Result<ThemeConfig, String> {
+    let theme = theme.normalized();
+    save(app, &theme).map_err(|e| format!("写入 theme.json 失败：{e}"))?;
     broadcast(app, &theme);
     Ok(theme)
 }
@@ -298,15 +380,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn four_presets_are_distinct() {
+    fn two_presets_are_distinct() {
         let mut seen = std::collections::HashSet::new();
         for p in Preset::ALL {
             let t = ThemeConfig::from_preset(p);
             assert_eq!(t.preset, p);
             assert!(seen.insert(t.background.clone()), "背景色不能重复：{p:?}");
             assert!(valid_color(&t.accent));
+            assert!(valid_color(&t.accent_alt));
+            assert!(valid_color(&t.text));
         }
-        assert_eq!(seen.len(), 4);
+        assert_eq!(seen.len(), 2, "§6.13.1：只有两套预设");
+    }
+
+    #[test]
+    fn dark_preset_matches_manual_example() {
+        let t = ThemeConfig::from_preset(Preset::Dark);
+        assert_eq!(t.accent, "#5b8def");
+        assert_eq!(t.accent_alt, "#f85149");
+        assert_eq!(t.background, "#1b1e26");
+        assert_eq!(t.corner_radius, 12);
+        assert_eq!(t.glass_strength, 60);
+    }
+
+    #[test]
+    fn light_preset_has_no_glass_by_default() {
+        assert_eq!(ThemeConfig::from_preset(Preset::Light).glass_strength, 0);
     }
 
     #[test]
@@ -315,11 +414,15 @@ mod tests {
             assert_eq!(Preset::parse(p.as_str()), Some(p));
         }
         assert_eq!(Preset::parse("nope"), None);
+        assert_eq!(Preset::parse("glass"), None, "毛玻璃不再是预设");
+        assert_eq!(Preset::parse("contrast"), None, "高对比不再是预设");
     }
 
     #[test]
     fn roundtrip_json_keeps_every_field() {
-        let t = ThemeConfig::from_preset(Preset::Glass);
+        let mut t = ThemeConfig::from_preset(Preset::Dark);
+        t.accent = "#123456".into();
+        t.contrast_boost = true;
         let json = serde_json::to_string(&t).unwrap();
         let back: ThemeConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(back, t);
@@ -330,28 +433,41 @@ mod tests {
         let t = ThemeConfig {
             preset: Preset::Dark,
             accent: "not-a-color".into(),
-            text: "#12345".into(),
+            accent_alt: "#12345".into(),
             ..Default::default()
         }
         .normalized();
         assert_eq!(t.accent, ThemeConfig::from_preset(Preset::Dark).accent);
-        assert_eq!(t.text, ThemeConfig::from_preset(Preset::Dark).text);
+        assert_eq!(
+            t.accent_alt,
+            ThemeConfig::from_preset(Preset::Dark).accent_alt
+        );
     }
 
     #[test]
-    fn sliders_are_clamped() {
+    fn sliders_are_clamped_to_manual_ranges() {
         let t = ThemeConfig {
-            blur: 500,
+            corner_radius: 99,
+            glass_strength: 500,
             opacity: 5,
-            radius: 11,
             shadow: 999,
             ..Default::default()
         }
         .normalized();
-        assert_eq!(t.blur, 100);
+        assert_eq!(t.corner_radius, 24, "§6.13.2：圆角 0–24");
+        assert_eq!(t.glass_strength, 100);
         assert_eq!(t.opacity, 30);
-        assert_eq!(t.radius, 12);
         assert_eq!(t.shadow, 100);
+    }
+
+    #[test]
+    fn radius_is_continuous_not_bucketed() {
+        let t = ThemeConfig {
+            corner_radius: 7,
+            ..Default::default()
+        }
+        .normalized();
+        assert_eq!(t.corner_radius, 7, "连续值不应被吸到 8");
     }
 
     #[test]
@@ -371,14 +487,21 @@ mod tests {
     }
 
     #[test]
-    fn color_change_marks_custom() {
+    fn modification_detection_covers_every_field() {
         let base = ThemeConfig::from_preset(Preset::Dark);
-        let mut edited = base.clone();
-        edited.accent = "#ff0000".into();
-        assert!(edited.touched_color(&base));
-        let mut slide_only = base.clone();
-        slide_only.blur = 40;
-        assert!(!slide_only.touched_color(&base));
+        assert!(!base.is_modified());
+
+        let mut t = base.clone();
+        t.contrast_boost = true;
+        assert!(t.is_modified());
+
+        let mut t = base.clone();
+        t.corner_radius = 13;
+        assert!(t.is_modified());
+
+        let mut t = base.clone();
+        t.motion.scale_factor = 2.0;
+        assert!(!t.is_modified(), "动效不属于主题是否被改过的判据");
     }
 
     #[test]

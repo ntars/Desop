@@ -30,6 +30,11 @@ interface StatusView {
   volume: string;
   network: string;
   ime: string;
+  cpu: string;
+  memory: string;
+  disk: string;
+  bluetooth: string;
+  dnd: string;
 }
 
 interface StatusItem {
@@ -48,12 +53,23 @@ interface MenubarState {
   app: AppView;
 }
 
+/** 三个固定项（§6.3.2）：时钟、控制中心、托盘折叠，不可关闭。 */
+const FIXED = ["clock", "control-center", "tray-fold"] as const;
+
 const KIND_LABEL: Record<string, string> = {
   time: "时间",
+  clock: "时钟",
+  "control-center": "控制中心",
+  "tray-fold": "收起的托盘图标",
   battery: "电池",
   volume: "音量",
   network: "网络",
   ime: "输入法",
+  cpu: "CPU 占用",
+  memory: "内存占用",
+  disk: "磁盘占用",
+  bluetooth: "蓝牙",
+  dnd: "勿扰",
 };
 
 function statusText(kind: string, s: StatusView): string {
@@ -68,6 +84,16 @@ function statusText(kind: string, s: StatusView): string {
       return s.network;
     case "ime":
       return s.ime;
+    case "cpu":
+      return s.cpu;
+    case "memory":
+      return s.memory;
+    case "disk":
+      return s.disk;
+    case "bluetooth":
+      return s.bluetooth;
+    case "dnd":
+      return s.dnd;
     default:
       return "";
   }
@@ -85,6 +111,16 @@ function statusIcon(kind: string, s: StatusView): string {
       return s.network === "已连接" ? "◉" : "○";
     case "ime":
       return "文";
+    case "cpu":
+      return "◧";
+    case "memory":
+      return "▤";
+    case "disk":
+      return "▣";
+    case "bluetooth":
+      return s.bluetooth === "蓝牙 开" ? "ᛒ" : "ᛒ";
+    case "dnd":
+      return s.dnd === "勿扰 开" ? "☾" : "☀";
     default:
       return "";
   }
@@ -170,19 +206,157 @@ function AppMenus({ menus }: { menus: MenuView[] }) {
 }
 
 /** 右键菜单：勾选五项状态项 + 隐藏/恢复任务栏（T-M3-05 / T-M3-06 的恢复入口之一）。 */
+interface PluginView {
+  id: string;
+  name: string;
+  width: number;
+  refreshMs: number;
+  kind: "builtin" | "process";
+  hasIcon: boolean;
+  enabled: boolean;
+  click: string;
+  dir: string;
+}
+
+interface PluginsResp {
+  fixed: string[];
+  plugins: PluginView[];
+  broken: { dir: string; reason: string }[];
+  root: string;
+}
+
+/** 连续失败多少次后停掉取值并显示 `—`（§6.3.4）。 */
+const MAX_FAILURES = 3;
+
+/**
+ * 插件状态项（§6.3.2–6.3.4）。
+ *
+ * 取值是「拉」的：每个插件按自己的 `refreshMs` 到点才请求，不统一节奏，
+ * 免得一个 5 秒的插件被 500ms 的邻居带着狂发 IPC。
+ * 失败时**保留上一次的值**，连续三次失败才显示 `—`——插件偶尔卡一下
+ * 不应该让菜单栏闪成一片横线。
+ */
+function PluginItems({ reloadKey }: { reloadKey: number }) {
+  const [list, setList] = useState<PluginView[]>([]);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const fails = useRef<Record<string, number>>({});
+  const last = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    invoke<string>("part_menubar_plugins")
+      .then((raw) => {
+        const r = JSON.parse(raw) as PluginsResp;
+        setList(r.plugins.filter((p) => p.enabled));
+      })
+      .catch(() => setList([]));
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (list.length === 0) return;
+    let alive = true;
+    const tick = async () => {
+      const now = Date.now();
+      for (const p of list) {
+        if (!alive) return;
+        if ((fails.current[p.id] ?? 0) >= MAX_FAILURES) continue;
+        const due = (last.current[p.id] ?? 0) + p.refreshMs;
+        if (now < due) continue;
+        last.current[p.id] = now;
+        try {
+          const raw = await invoke<string>("part_menubar_plugin_value", { id: p.id });
+          const r = JSON.parse(raw) as { text: string | null; error: string | null };
+          if (r.error || r.text === null) {
+            fails.current[p.id] = (fails.current[p.id] ?? 0) + 1;
+          } else {
+            fails.current[p.id] = 0;
+            setValues((v) => (v[p.id] === r.text ? v : { ...v, [p.id]: r.text as string }));
+          }
+        } catch {
+          fails.current[p.id] = (fails.current[p.id] ?? 0) + 1;
+        }
+      }
+    };
+    void tick();
+    const id = window.setInterval(() => void tick(), 250);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [list]);
+
+  return (
+    <>
+      {list.map((p) => {
+        const dead = (fails.current[p.id] ?? 0) >= MAX_FAILURES;
+        const text = dead ? "—" : (values[p.id] ?? "…");
+        return (
+          <span
+            key={p.id}
+            data-plugin={p.id}
+            title={dead ? `${p.name}（连续失败，已停止取值）· ${p.dir}` : p.name}
+            onClick={() => {
+              if (p.click === "none") return;
+              void invoke("part_menubar_plugin_click", { id: p.id }).catch(() => {});
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              opacity: dead ? 0.4 : 0.92,
+              cursor: p.click === "none" ? "default" : "pointer",
+              maxWidth: p.width,
+              overflow: "hidden",
+            }}
+          >
+            <span
+              style={{
+                fontVariantNumeric: "tabular-nums",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {text}
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function BarMenu({
   items,
   close,
   onToggle,
   onReorder,
   onTaskbar,
+  onPluginsChanged,
 }: {
   items: StatusItem[];
   close: () => void;
   onToggle: (kind: string) => void;
   onReorder: (from: number, to: number) => void;
   onTaskbar: () => void;
+  onPluginsChanged: () => void;
 }) {
+  const [plugins, setPlugins] = useState<PluginsResp | null>(null);
+
+  useEffect(() => {
+    invoke<string>("part_menubar_plugins")
+      .then((raw) => setPlugins(JSON.parse(raw) as PluginsResp))
+      .catch(() => setPlugins(null));
+  }, []);
+
+  const togglePlugin = async (id: string, enabled: boolean) => {
+    try {
+      const raw = await invoke<string>("part_menubar_plugin_toggle", { id, enabled });
+      setPlugins(JSON.parse(raw) as PluginsResp);
+      onPluginsChanged();
+    } catch {
+      /* 失败时保持上一屏，下次打开菜单会重新拉 */
+    }
+  };
   return (
     <div
       style={{
@@ -228,6 +402,58 @@ function BarMenu({
         </div>
       ))}
       <div style={{ height: 1, background: "var(--ds-color-line)", margin: "6px 0" }} />
+
+      <div style={{ padding: "2px 14px 6px", opacity: 0.55, fontSize: 11 }}>
+        插件（{plugins?.plugins.length ?? 0} 个）
+      </div>
+      {(plugins?.plugins ?? []).map((p) => (
+        <div
+          key={p.id}
+          onClick={() => void togglePlugin(p.id, !p.enabled)}
+          title={`${p.dir}${p.click !== "none" ? `
+点击行为：${p.click}` : ""}`}
+          style={{ padding: "5px 14px", cursor: "default", display: "flex", gap: 8 }}
+        >
+          <span style={{ width: 14 }}>{p.enabled ? "✓" : ""}</span>
+          <span style={{ flex: 1 }}>{p.name}</span>
+          <span style={{ opacity: 0.4, fontSize: 11 }}>
+            {p.kind === "process" ? "进程" : "内置"}
+          </span>
+        </div>
+      ))}
+
+      {(plugins?.broken.length ?? 0) > 0 && (
+        <div style={{ padding: "4px 14px 2px", fontSize: 11, color: "var(--ds-color-danger)" }}>
+          清单损坏（悬停看路径）
+        </div>
+      )}
+      {(plugins?.broken ?? []).map((b) => (
+        <div
+          key={b.dir}
+          title={`${b.dir}
+${b.reason}`}
+          style={{
+            padding: "4px 14px",
+            fontSize: 11,
+            opacity: 0.75,
+            maxWidth: 260,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          ⚠ {b.dir.split(/[\\/]/).pop() || b.dir} — {b.reason}
+        </div>
+      ))}
+
+      <div
+        onClick={() => void invoke("part_menubar_plugin_reveal").catch(() => {})}
+        style={{ padding: "5px 14px", cursor: "default", opacity: 0.85 }}
+      >
+        打开插件文件夹…
+      </div>
+
+      <div style={{ height: 1, background: "var(--ds-color-line)", margin: "6px 0" }} />
       <div
         onClick={() => {
           onTaskbar();
@@ -244,6 +470,7 @@ function BarMenu({
 export default function Menubar() {
   const [state, setState] = useState<MenubarState | null>(null);
   const [menu, setMenu] = useState(false);
+  const [pluginReload, setPluginReload] = useState(0);
   const [taskbarHidden, setTaskbarHidden] = useState<boolean | null>(null);
 
   const refresh = useCallback(async (withMenus: boolean) => {
@@ -385,7 +612,7 @@ export default function Menubar() {
           <span
             key={it.kind}
             data-status={it.kind}
-            title={it.kind === "time" ? state.status.date : KIND_LABEL[it.kind]}
+            title={KIND_LABEL[it.kind] ?? it.kind}
             style={{ display: "inline-flex", alignItems: "center", gap: 4, opacity: 0.92 }}
           >
             <span style={{ fontSize: 11, opacity: 0.75 }}>{statusIcon(it.kind, state.status)}</span>
@@ -394,6 +621,45 @@ export default function Menubar() {
             </span>
           </span>
         ))}
+
+        {/* 插件项：即使全部挂掉也不影响下面三个固定项 */}
+        <PluginItems reloadKey={pluginReload} />
+
+        {/* 固定项 2：控制中心 */}
+        <span
+          data-status={FIXED[1]}
+          title={KIND_LABEL[FIXED[1]]}
+          onClick={() => setMenu((m) => !m)}
+          style={{ cursor: "default", opacity: 0.92 }}
+        >
+          ⌥
+        </span>
+
+        {/* 固定项 3：收起的托盘图标 */}
+        <span
+          data-status={FIXED[2]}
+          title={KIND_LABEL[FIXED[2]]}
+          onClick={() => setMenu((m) => !m)}
+          style={{ cursor: "default", opacity: 0.92 }}
+        >
+          ▾
+        </span>
+
+        {/* 固定项 1：时钟（不可关闭） */}
+        <span
+          data-status={FIXED[0]}
+          title={state.status.date}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 4,
+            opacity: 0.95,
+            fontVariantNumeric: "tabular-nums",
+            fontWeight: 500,
+          }}
+        >
+          {state.status.time}
+        </span>
       </div>
 
       {menu && (
@@ -403,6 +669,7 @@ export default function Menubar() {
           onToggle={(k) => void toggle(k)}
           onReorder={(from, to) => void reorder(from, to)}
           onTaskbar={() => void toggleTaskbar()}
+          onPluginsChanged={() => setPluginReload((n) => n + 1)}
         />
       )}
     </div>

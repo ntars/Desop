@@ -64,6 +64,37 @@ pub fn pid_alive(pid: u32) -> bool {
     crate::platform::pid_alive(pid)
 }
 
+/// 互斥体缺失的容忍次数（§6.10）。主进程有启动期：pid 已经能查到，
+/// 但 `Global\DesopMainRunning` 还没建出来。这段时间不能算死。
+pub const MAIN_MUTEX_GRACE_TICKS: u32 = 3;
+
+/// 主进程是否存活。
+///
+/// `missing` = 「pid 活着但互斥体不存在」已经连续出现的次数。
+/// - pid 不在了 → 死；
+/// - pid 在、互斥体在 → 活；
+/// - pid 在、互斥体不在 → 容忍 [`MAIN_MUTEX_GRACE_TICKS`] 次（启动期），之后判死。
+///
+/// 为什么不用「pid 活着就算活」：pid 会被复用，主进程崩溃后可能立刻被别的
+/// 进程占掉，那样守护永远不拉起（见 `platform/win32/mutex.rs` 的注释）。
+pub fn main_alive(pid: u32, missing: u32) -> bool {
+    if !pid_alive(pid) {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        if crate::platform::main_mutex_exists() {
+            return true;
+        }
+        missing < MAIN_MUTEX_GRACE_TICKS
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = missing;
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,5 +116,17 @@ mod tests {
     #[test]
     fn pid_zero_is_never_alive() {
         assert!(!pid_alive(0));
+    }
+
+    #[test]
+    fn dead_pid_is_dead_regardless_of_grace() {
+        assert!(!main_alive(0, 0));
+        assert!(!main_alive(0, 99), "pid 没了就不该再看互斥体容忍度");
+    }
+
+    #[test]
+    fn grace_constant_is_short_enough_for_the_3s_criterion() {
+        // 手册「强杀 3 秒内拉起」：容忍窗口不能把判定拖长
+        const { assert!(MAIN_MUTEX_GRACE_TICKS as u64 * LIVE_CHECK_SECS <= 3) };
     }
 }

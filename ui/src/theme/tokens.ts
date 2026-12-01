@@ -6,34 +6,17 @@
  * 两边的预设色板必须一致（改一边就改另一边）。
  */
 
-export type Preset = "light" | "dark" | "glass" | "contrast" | "custom";
+import type { Theme } from "./themes";
 
-export interface MotionConfig {
-  scaleCurve: "spring" | "ease" | "linear";
-  scaleFactor: number;
-  islandDuration: number;
-  transition: number;
-  reduceMotion: boolean;
-}
+/** 类型与预设已拆到 `./themes`，这里转出以保持既有 import 不变。 */
+export type { Preset, MotionConfig, Theme } from "./themes";
+export { FALLBACK_THEME, isModified, PRESETS, PRESET_KEYS } from "./themes";
 
-export interface Theme {
-  preset: Preset;
-  primary: string;
-  accent: string;
-  background: string;
-  text: string;
-  textMuted: string;
-  blur: number;
-  opacity: number;
-  radius: number;
-  shadow: number;
-  motion: MotionConfig;
-}
 
 /** 间距阶（手册要求 4/8/12/16/24/32/48）。 */
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, huge: 48 } as const;
 
-/** 圆角档（与后端 `ThemeConfig::normalized` 的 8/12/16/24 分档对应）。 */
+/** 圆角档。注意：用户可调圆角是 0–24 连续值（§6.13.2），这几档只用于固定部件。 */
 export const RADIUS = { sm: 8, md: 12, lg: 16, xl: 24 } as const;
 
 /** 字号与行高。 */
@@ -52,85 +35,6 @@ export const FONT = {
 /** 动效时长默认值（ms）。 */
 export const MOTION = { fast: 120, base: 180, slow: 260, slower: 400 } as const;
 
-/** 四套内置主题（T-M6-02），必须与 `ThemeConfig::from_preset` 完全一致。 */
-export const PRESETS: Record<Exclude<Preset, "custom">, Theme> = {
-  light: {
-    preset: "light",
-    primary: "#ffffff",
-    accent: "#0a84ff",
-    background: "#f5f5f7",
-    text: "#1c1c1e",
-    textMuted: "#6b6b70",
-    blur: 0,
-    opacity: 92,
-    radius: 16,
-    shadow: 18,
-    motion: {
-      scaleCurve: "spring",
-      scaleFactor: 1.5,
-      islandDuration: 260,
-      transition: 180,
-      reduceMotion: false,
-    },
-  },
-  dark: {
-    preset: "dark",
-    primary: "#1c1c1e",
-    accent: "#0a84ff",
-    background: "#15171c",
-    text: "#e6e8ee",
-    textMuted: "#9aa3b5",
-    blur: 0,
-    opacity: 94,
-    radius: 16,
-    shadow: 30,
-    motion: {
-      scaleCurve: "spring",
-      scaleFactor: 1.5,
-      islandDuration: 260,
-      transition: 180,
-      reduceMotion: false,
-    },
-  },
-  glass: {
-    preset: "glass",
-    primary: "#ffffff",
-    accent: "#5e9bff",
-    background: "#22262e",
-    text: "#f2f5fa",
-    textMuted: "#b6c0d4",
-    blur: 72,
-    opacity: 68,
-    radius: 20,
-    shadow: 40,
-    motion: {
-      scaleCurve: "spring",
-      scaleFactor: 1.5,
-      islandDuration: 260,
-      transition: 180,
-      reduceMotion: false,
-    },
-  },
-  contrast: {
-    preset: "contrast",
-    primary: "#000000",
-    accent: "#ffd60a",
-    background: "#000000",
-    text: "#ffffff",
-    textMuted: "#d7d7d7",
-    blur: 0,
-    opacity: 100,
-    radius: 8,
-    shadow: 0,
-    motion: {
-      scaleCurve: "linear",
-      scaleFactor: 1.2,
-      islandDuration: 120,
-      transition: 60,
-      reduceMotion: false,
-    },
-  },
-};
 
 /** `#rrggbb` / `#rgb` → `rgba(r,g,b,a)`；其它格式原样返回。 */
 export function withAlpha(color: string, alpha: number): string {
@@ -149,33 +53,39 @@ export function withAlpha(color: string, alpha: number): string {
 export function cssVars(t: Theme): Record<string, string> {
   const opacity = Math.max(0.3, Math.min(1, t.opacity / 100));
   const shadow = t.shadow / 100;
+  // 高对比：把文字与背景的反差推到极值，边框加粗（§6.13.1 的 contrastBoost）
+  const text = t.contrastBoost ? (t.preset === "dark" ? "#ffffff" : "#000000") : t.text;
+  const lineAlpha = t.contrastBoost ? 0.34 : 0.12;
   return {
-    "--ds-color-primary": t.primary,
     "--ds-color-accent": t.accent,
+    "--ds-color-accent-alt": t.accentAlt,
+    "--ds-color-accent-alt-bg": withAlpha(t.accentAlt, 0.16),
     "--ds-color-bg": t.background,
     "--ds-color-bg-alpha": withAlpha(t.background, opacity),
-    "--ds-color-text": t.text,
+    "--ds-color-text": text,
     "--ds-color-text-muted": t.textMuted,
-    "--ds-color-line": withAlpha(t.text, 0.12),
-    "--ds-color-hover": withAlpha(t.text, 0.08),
+    "--ds-color-line": withAlpha(text, lineAlpha),
+    "--ds-color-hover": withAlpha(text, 0.08),
     "--ds-color-active": withAlpha(t.accent, 0.18),
     // 面板层：在背景上叠一点文字色。用 color-mix 而不是预算好两组 hex，
     // 这样用户改背景色时面板自动跟着走（WebView2/Chromium 111+ 支持）。
-    "--ds-color-surface": `color-mix(in srgb, ${t.background} 94%, ${t.text})`,
-    "--ds-color-surface-2": `color-mix(in srgb, ${t.background} 88%, ${t.text})`,
-    "--ds-color-surface-3": `color-mix(in srgb, ${t.background} 78%, ${t.text})`,
+    "--ds-color-surface": `color-mix(in srgb, ${t.background} 94%, ${text})`,
+    "--ds-color-surface-2": `color-mix(in srgb, ${t.background} 88%, ${text})`,
+    "--ds-color-surface-3": `color-mix(in srgb, ${t.background} 78%, ${text})`,
     "--ds-color-on-accent": "#ffffff",
-    "--ds-color-danger": "#ff5d5d",
-    "--ds-color-danger-bg": withAlpha("#ff5d5d", 0.16),
+    "--ds-color-primary": `color-mix(in srgb, ${t.background} 94%, ${text})`,
+    "--ds-color-danger": t.accentAlt,
+    "--ds-color-danger-bg": withAlpha(t.accentAlt, 0.16),
     "--ds-color-ok": "#4cd97b",
     "--ds-color-warn": "#ff9f0a",
 
-    "--ds-blur": `${Math.round((t.blur / 100) * 28)}px`,
+    "--ds-blur": `${Math.round((t.glassStrength / 100) * 28)}px`,
+    "--ds-glass": String(t.glassStrength / 100),
     "--ds-opacity": String(opacity),
 
     "--ds-radius-sm": `${RADIUS.sm}px`,
-    "--ds-radius": `${t.radius}px`,
-    "--ds-radius-lg": `${t.radius + 8}px`,
+    "--ds-radius": `${t.cornerRadius}px`,
+    "--ds-radius-lg": `${t.cornerRadius + 8}px`,
     "--ds-radius-pill": "999px",
 
     "--ds-shadow": `0 ${Math.round(6 * shadow + 2)}px ${Math.round(24 * shadow + 4)}px rgba(0,0,0,${(
@@ -205,9 +115,30 @@ export function cssVars(t: Theme): Record<string, string> {
 }
 
 /** 把主题写到 `<html>` 上；所有部件靠变量继承。 */
+/** 游戏模式（§6.9）：关掉毛玻璃与阴影，把 GPU 让给游戏。 */
+let gameMode = false;
+let lastTheme: Theme | null = null;
+
+export function setGameMode(on: boolean) {
+  if (gameMode === on) return;
+  gameMode = on;
+  if (lastTheme) applyTheme(lastTheme);
+}
+
+export function isGameMode() {
+  return gameMode;
+}
+
 export function applyTheme(t: Theme) {
   if (typeof document === "undefined") return;
+  lastTheme = t;
   const vars = cssVars(t);
+  if (gameMode) {
+    vars["--ds-blur"] = "0px";
+    vars["--ds-glass"] = "0";
+    vars["--ds-shadow"] = "none";
+    vars["--ds-shadow-sm"] = "none";
+  }
   for (const [k, v] of Object.entries(vars)) {
     document.documentElement.style.setProperty(k, v);
   }

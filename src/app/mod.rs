@@ -2,8 +2,10 @@
 
 pub mod autostart;
 pub mod cli;
+pub mod clipboard_history;
 pub mod config;
 pub mod displays;
+pub mod game_mode;
 pub mod guard;
 pub mod lifecycle;
 pub mod orchestrator;

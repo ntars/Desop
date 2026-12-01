@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { PRESETS, type Preset } from "../theme/tokens";
+import { PRESET_KEYS, PRESETS, type Preset } from "../theme/tokens";
 
 /**
  * 首次运行向导（T-M7-07）。四步：配置位置 → 自启 → 主题 → Dock 位置。
@@ -181,7 +181,7 @@ export default function Wizard({ onDone }: { onDone?: () => void }) {
           <div style={C.card}>
             <div style={C.h}>挑一套配色</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
-              {(Object.keys(PRESETS) as Array<Exclude<Preset, "custom">>).map((k) => {
+              {PRESET_KEYS.map((k) => {
                 const p = PRESETS[k];
                 const active = preset === k;
                 return (
@@ -198,10 +198,10 @@ export default function Wizard({ onDone }: { onDone?: () => void }) {
                     }}
                   >
                     <div style={{ fontWeight: 600, marginBottom: 8 }}>
-                      {k === "light" ? "浅色" : k === "dark" ? "深色" : k === "glass" ? "毛玻璃" : "高对比"}
+                      {k === "light" ? "浅色" : "深色"}
                     </div>
                     <div style={{ display: "flex", gap: 4 }}>
-                      {[p.primary, p.background, p.accent, p.text].map((c, i) => (
+                      {[p.background, p.accent, p.accentAlt, p.text].map((c, i) => (
                         <span
                           key={i}
                           style={{

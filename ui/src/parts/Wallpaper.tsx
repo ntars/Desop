@@ -12,7 +12,7 @@ import { listen } from "@tauri-apps/api/event";
  */
 
 type Kind = "image" | "video" | "web" | "scene";
-type Fill = "cover" | "contain" | "stretch" | "tile";
+type Fill = "cover" | "contain" | "stretch" | "tile" | "center";
 
 interface WallpaperConfig {
   kind: Kind;
@@ -48,6 +48,11 @@ interface WallpaperState {
   primary: string;
   playlist: { entries: string[]; interval: number; enabled: boolean; shuffle: boolean };
   playlist_running: boolean;
+  /** `fullscreen` / `user` / `battery`，null = 正在播（§6.5.3） */
+  pauseReason: string | null;
+  power: { onBattery: boolean; batteryPercent: number | null };
+  /** 每屏实际播放参数：副屏 animate=false，只看首帧 */
+  playback: { monitor: string; fps: number; animate: boolean; cappedByResolution: boolean }[];
 }
 
 const EMPTY: WallpaperConfig = {
@@ -159,6 +164,7 @@ const FILL_CSS: Record<Fill, string> = {
   contain: "contain",
   stretch: "fill",
   tile: "none",
+  center: "none",
 };
 
 export default function Wallpaper() {
@@ -166,6 +172,10 @@ export default function Wallpaper() {
   const [config, setConfig] = useState<WallpaperConfig>(EMPTY);
   const [scene, setScene] = useState<Scene | null>(null);
   const [paused, setPaused] = useState(false);
+  /** 因 4K+60fps 被动降帧时提示一次（§6.5.3） */
+  const [capNotice, setCapNotice] = useState(false);
+  /** 切换壁纸的 300ms 淡入（§6.5.1） */
+  const [shown, setShown] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mouseRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
@@ -244,12 +254,28 @@ export default function Wallpaper() {
   }
 
   // ── 视频播放控制（暂停必须真停）──
+  // 本屏的实际播放参数（§6.5.3）：副屏只显示静态首帧，电池低电量直接停
+  const selfPb = state?.playback?.find((p) => p.monitor === state.primary) ?? null;
+  const animate = selfPb ? selfPb.animate : true;
+  const still = paused || !animate;
+  /** 场景渲染用后端算出的实际帧率（电池供电时会是 15） */
+  const sceneFps = selfPb && selfPb.fps > 0 ? selfPb.fps : config.fps;
+
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (paused) v.pause();
-    else v.play().catch(() => {});
-  }, [paused, config.source, config.kind]);
+    if (still) {
+      v.pause();
+      // 副屏/暂停要停在第一帧，不能停在随机一帧上
+      try {
+        v.currentTime = 0;
+      } catch {
+        /* 元数据未就绪时设置会抛，忽略 */
+      }
+    } else {
+      v.play().catch(() => {});
+    }
+  }, [still, config.source, config.kind]);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -416,9 +442,31 @@ export default function Wallpaper() {
       });
     };
 
+    if (still) {
+      // 停止出帧：画一帧定格，之后不再请求
+      requestAnimationFrame(draw);
+      return () => {};
+    }
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [scene, paused, config.fps]);
+  }, [scene, still, sceneFps]);
+
+  useEffect(() => {
+    if (!config.source) {
+      setShown(false);
+      return;
+    }
+    setShown(false);
+    const id = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(id);
+  }, [config.source]);
+
+  useEffect(() => {
+    if (!selfPb?.cappedByResolution) return;
+    setCapNotice(true);
+    const id = window.setTimeout(() => setCapNotice(false), 4000);
+    return () => window.clearTimeout(id);
+  }, [selfPb?.cappedByResolution]);
 
   const background = useMemo(() => {
     if (config.kind === "image" && config.source) return "#000";
@@ -431,7 +479,15 @@ export default function Wallpaper() {
   return (
     <div
       data-wallpaper={config.kind}
-      style={{ position: "fixed", inset: 0, background, overflow: "hidden", cursor: "none" }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background,
+        overflow: "hidden",
+        cursor: "none",
+        opacity: shown ? 1 : 0,
+        transition: "opacity 300ms ease",
+      }}
     >
       {config.kind === "image" && (
         <img
@@ -494,6 +550,27 @@ export default function Wallpaper() {
             </div>
           )}
         </>
+      )}
+
+      {capNotice && (
+        <div
+          data-wallpaper-cap-notice="1"
+          style={{
+            position: "absolute",
+            right: 18,
+            bottom: 18,
+            padding: "8px 12px",
+            borderRadius: 10,
+            background: "rgba(0,0,0,0.62)",
+            color: "#fff",
+            fontSize: 12,
+            lineHeight: 1.5,
+            backdropFilter: "blur(12px)",
+            maxWidth: 320,
+          }}
+        >
+          4K 及以上分辨率已把动态帧率降到 30fps，避免 GPU 长期满载。
+        </div>
       )}
 
       {paused && (

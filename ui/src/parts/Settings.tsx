@@ -4,7 +4,7 @@ import Wizard from "./Wizard";
 import AppSettings from "./AppSettings";
 import { listen } from "@tauri-apps/api/event";
 import { setPreset, setTheme, resetTheme } from "../theme/ThemeProvider";
-import { applyTheme, PRESETS, type Preset, type Theme } from "../theme/tokens";
+import { applyTheme, isModified, PRESETS, PRESET_KEYS, type Theme } from "../theme/tokens";
 
 /**
  * 设置窗口（M5 承载壁纸页）。M6/M7 会在这里继续长「主题 / 多屏 / 关于」分区，
@@ -12,7 +12,7 @@ import { applyTheme, PRESETS, type Preset, type Theme } from "../theme/tokens";
  */
 
 type Kind = "image" | "video" | "web" | "scene";
-type Fill = "cover" | "contain" | "stretch" | "tile";
+type Fill = "cover" | "contain" | "stretch" | "tile" | "center";
 
 interface WallpaperConfig {
   kind: Kind;
@@ -63,7 +63,7 @@ const DEFAULT_CFG: WallpaperConfig = {
   kind: "image",
   source: "",
   fill: "cover",
-  fps: 60,
+  fps: 30,
   muted: true,
   volume: 0,
   looping: true,
@@ -82,6 +82,7 @@ const FILL_LABEL: Record<Fill, string> = {
   contain: "完整（留边）",
   stretch: "拉伸",
   tile: "平铺",
+  center: "居中",
 };
 
 type DisplayEntry = {
@@ -403,9 +404,9 @@ export default function Settings() {
         {tab === "appearance" && (
           <>
             <div style={CSS.card}>
-              <div style={CSS.h}>内置主题</div>
+              <div style={CSS.h}>内置主题（§6.13.1：只有两套）</div>
               <div style={CSS.grid}>
-                {(Object.keys(PRESETS) as Array<Exclude<Preset, "custom">>).map((k) => {
+                {PRESET_KEYS.map((k) => {
                   const p = PRESETS[k];
                   const active = theme.preset === k;
                   return (
@@ -426,17 +427,11 @@ export default function Settings() {
                       }}
                     >
                       <div style={{ fontWeight: 600, marginBottom: 6 }}>
-                        {k === "light"
-                          ? "浅色"
-                          : k === "dark"
-                            ? "深色"
-                            : k === "glass"
-                              ? "毛玻璃"
-                              : "高对比"}
+                        {k === "light" ? "浅色" : "深色"}
                         {active && <span style={{ color: p.accent }}> · 当前</span>}
                       </div>
                       <div style={{ display: "flex", gap: 4 }}>
-                        {[p.primary, p.background, p.accent, p.text].map((c, i) => (
+                        {[p.background, p.accent, p.accentAlt, p.text].map((c, i) => (
                           <span
                             key={i}
                             style={{
@@ -453,8 +448,8 @@ export default function Settings() {
                   );
                 })}
               </div>
-              {theme.preset === "custom" && (
-                <div style={CSS.hint}>当前是自定义配色（改过颜色后自动切到 custom）</div>
+              {isModified(theme) && (
+                <div style={CSS.hint}>当前配色已偏离预设默认值（切预设时会保留这些改动）</div>
               )}
             </div>
 
@@ -462,9 +457,9 @@ export default function Settings() {
               <div style={CSS.h}>调色</div>
               {(
                 [
-                  ["primary", "主色", "界面底色块"],
-                  ["accent", "强调色", "按钮 / 选中 / 焦点"],
-                  ["background", "背景色", "部件底色"],
+                  ["accent", "主色", "高亮 / 选中 / 进度条"],
+                  ["accentAlt", "强调色", "通知红点 / 警告态"],
+                  ["background", "背景色", "面板底色"],
                   ["text", "文字色", "正文与标题"],
                 ] as Array<[keyof Theme, string, string]>
               ).map(([key, label, hint]) => (
@@ -513,11 +508,13 @@ export default function Settings() {
                   type="range"
                   min={0}
                   max={100}
-                  value={theme.blur}
-                  onChange={(e) => patchTheme("blur", Number(e.target.value))}
+                  value={theme.glassStrength}
+                  onChange={(e) => patchTheme("glassStrength", Number(e.target.value))}
                   style={{ flex: 1, accentColor: "var(--ds-color-accent)" }}
                 />
-                <span style={{ ...CSS.mono, width: 46, textAlign: "right" }}>{theme.blur}%</span>
+                <span style={{ ...CSS.mono, width: 46, textAlign: "right" }}>
+                  {theme.glassStrength}%
+                </span>
               </div>
               <div style={{ ...CSS.row, marginBottom: 0 }}>
                 <div style={CSS.label}>整体透明度</div>
@@ -537,21 +534,28 @@ export default function Settings() {
               <div style={CSS.h}>圆角与阴影（T-M6-05）</div>
               <div style={CSS.row}>
                 <div style={CSS.label}>圆角</div>
-                {[8, 12, 16, 24].map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => patchTheme("radius", r)}
-                    style={{
-                      ...CSS.btn,
-                      borderRadius: r / 2,
-                      background: theme.radius === r ? "var(--ds-color-accent)" : undefined,
-                      borderColor: theme.radius === r ? "var(--ds-color-accent)" : undefined,
-                      color: theme.radius === r ? "var(--ds-color-on-accent)" : undefined,
-                    }}
-                  >
-                    {r}px
-                  </button>
-                ))}
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  value={theme.cornerRadius}
+                  onChange={(e) => patchTheme("cornerRadius", Number(e.target.value))}
+                  style={{ flex: 1, accentColor: "var(--ds-color-accent)" }}
+                />
+                <span style={{ ...CSS.mono, width: 46, textAlign: "right" }}>
+                  {theme.cornerRadius}px
+                </span>
+              </div>
+              <div style={CSS.row}>
+                <div style={CSS.label}>高对比</div>
+                <Switch on={theme.contrastBoost} />
+                <button
+                  style={CSS.btn}
+                  onClick={() => patchTheme("contrastBoost", !theme.contrastBoost)}
+                >
+                  {theme.contrastBoost ? "关闭" : "开启"}
+                </button>
+                <span style={CSS.hint}>原「高对比主题」已降级为此开关（§6.13.1）</span>
               </div>
               <div style={{ ...CSS.row, marginBottom: 0 }}>
                 <div style={CSS.label}>阴影强度</div>
@@ -844,7 +848,7 @@ export default function Settings() {
               <div style={CSS.h}>显示参数</div>
               <div style={CSS.row}>
                 <div style={CSS.label}>填充</div>
-                {(["cover", "contain", "stretch", "tile"] as Fill[]).map((f) => (
+                {(["cover", "contain", "stretch", "tile", "center"] as Fill[]).map((f) => (
                   <button
                     key={f}
                     onClick={() => set("fill", f)}

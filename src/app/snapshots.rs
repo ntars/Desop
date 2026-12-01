@@ -24,6 +24,9 @@ pub struct Profile {
     /// 保存时刻（Unix 秒），用于界面排序与「覆盖」提示
     pub saved_at: u64,
     pub config: AppConfig,
+    /// §6.13.3：主题独立落 `theme.json`，快照必须一并带上，否则切布局不换色
+    #[serde(default)]
+    pub theme: crate::app::theme::ThemeConfig,
 }
 
 /// 列表项：不带 config，避免把几十 KB 配置推给前端。
@@ -105,6 +108,7 @@ pub fn save(app: &tauri::AppHandle, name: &str) -> Result<ProfileMeta, String> {
         name: name.to_string(),
         saved_at: now_secs(),
         config: crate::app::config::load(app),
+        theme: crate::app::theme::load(app),
     };
     match file.profiles.iter_mut().find(|p| p.name == name) {
         Some(slot) => *slot = profile,
@@ -133,7 +137,11 @@ pub fn apply(app: &tauri::AppHandle, name: &str) -> Result<AppConfig, String> {
     let mut cfg = p.config;
     cfg.version = crate::app::config::CONFIG_VERSION;
     crate::app::config::save(app, &cfg).map_err(|e| format!("写入配置失败：{e}"))?;
-    broadcast_reload(app, &cfg);
+    // 主题走 theme::apply（自己落盘 + 广播），失败不回滚配置——配置已经生效，
+    // 主题坏了下一次 theme_set 还能修，回滚反而让用户看到「点了没反应」。
+    crate::app::theme::apply(app, p.theme)
+        .map_err(|e| format!("配置已应用，但主题写入失败：{e}"))?;
+    broadcast_reload(app);
     Ok(cfg)
 }
 
@@ -210,9 +218,8 @@ pub fn import(app: &tauri::AppHandle, src: &str) -> Result<Vec<ProfileMeta>, Str
 }
 
 /// 应用快照后通知所有窗口：主题变了、配置也变了。
-fn broadcast_reload(app: &tauri::AppHandle, cfg: &AppConfig) {
+fn broadcast_reload(app: &tauri::AppHandle) {
     use tauri::Emitter;
-    let _ = app.emit("theme:change", cfg.theme.clone());
     let _ = app.emit("config:reload", ());
     let _ = app.emit("wp:state", crate::wallpaper::build_state(app));
 }
@@ -280,6 +287,7 @@ mod tests {
             name: "游戏".into(),
             saved_at: 1,
             config: AppConfig::default(),
+            theme: crate::app::theme::ThemeConfig::default(),
         };
         let body = serde_json::to_string(&p).unwrap();
         assert!(serde_json::from_str::<Profile>(&body).is_ok());
@@ -292,6 +300,7 @@ mod tests {
                 name: "工作".into(),
                 saved_at: 9,
                 config: AppConfig::default(),
+                theme: crate::app::theme::ThemeConfig::default(),
             }],
         };
         let body = serde_json::to_string(&f).unwrap();
