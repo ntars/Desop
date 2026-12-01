@@ -1,0 +1,26 @@
+/target/
+**/*.rs.bk
+*.pdb
+*.ilk
+
+# 前端
+ui/node_modules/
+ui/dist/
+ui/.vite/
+
+# Tauri 产物
+/target/release/bundle/
+/gen/
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# 日志
+*.log
+!ACCEPTANCE.log
+
+# 临时
+/tmp/
