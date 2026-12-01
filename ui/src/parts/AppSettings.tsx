@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 /**
  * 「应用」页：自启（T-M7-03）、自动更新（T-M7-05）、卸载清理（T-M7-06）、关于。
@@ -95,6 +96,13 @@ const C = {
   }),
 };
 
+interface GameModeState {
+  on: boolean;
+  config: { auto: boolean; manual: boolean; forceOff: boolean };
+  systemFullscreen: boolean;
+  pollMs: number;
+}
+
 export default function AppSettings() {
   const [auto, setAuto] = useState<AutoStartState | null>(null);
   const [upd, setUpd] = useState<UpdateInfo | null>(null);
@@ -103,13 +111,34 @@ export default function AppSettings() {
   const [steps, setSteps] = useState<Step[]>([]);
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [guard, setGuard] = useState<GuardState | null>(null);
+  const [game, setGame] = useState<GameModeState | null>(null);
 
   const refreshAuto = () => invoke<AutoStartState>("autostart_get").then(setAuto).catch(() => {});
 
+  const refreshGame = () =>
+    invoke<string>("part_game_mode_state")
+      .then((raw) => setGame(JSON.parse(raw) as GameModeState))
+      .catch(() => {});
+
   useEffect(() => {
     void refreshAuto();
+    void refreshGame();
     invoke<GuardState>("guard_state").then(setGuard).catch(() => {});
+    let un: (() => void) | undefined;
+    listen("game:mode", () => void refreshGame())
+      .then((f) => {
+        un = f;
+      })
+      .catch(() => {});
+    return () => un?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const setGameMode = (patch: { auto?: boolean; manual?: boolean; forceOff?: boolean }) => {
+    invoke<string>("part_game_mode_set", patch)
+      .then((raw) => setGame(JSON.parse(raw) as GameModeState))
+      .catch((e) => setMsg(String(e)));
+  };
 
   const toggleGuard = (enabled: boolean) => {
     invoke<GuardState>("guard_set", { enabled })
@@ -251,6 +280,38 @@ export default function AppSettings() {
         </div>
         <div style={C.hint}>
           被任务管理器强杀后 3 秒内自动拉起；托盘「退出」不会触发（退出前会留再见标记）。
+        </div>
+      </div>
+
+      <div style={C.card}>
+        <div style={C.h}>游戏模式（§6.9）</div>
+        <div style={C.row}>
+          <div style={C.label}>当前</div>
+          <span style={{ ...C.mono, color: game?.on ? "var(--ds-color-accent)" : undefined }}>
+            {game?.on ? "已开启" : "关闭"}
+          </span>
+          <div style={C.btn} onClick={() => setGameMode({ manual: !game?.config.manual, forceOff: false })}>
+            {game?.config.manual ? "手动关闭" : "立即开启"}
+          </div>
+          <div style={C.btn} onClick={() => setGameMode({ forceOff: !game?.config.forceOff, manual: false })}>
+            {game?.config.forceOff ? "取消强制关闭" : "强制关闭"}
+          </div>
+        </div>
+        <div style={C.row}>
+          <div style={C.label}>全屏游戏自动开启</div>
+          <div
+            onClick={() => setGameMode({ auto: !game?.config.auto })}
+            style={{ cursor: "default", opacity: 0.9 }}
+          >
+            {game?.config.auto ? "✓ 已启用" : "未启用"}
+          </div>
+          <div style={C.hint}>
+            系统信号：{game?.systemFullscreen ? "检测到 D3D 全屏独占" : "无"}
+          </div>
+        </div>
+        <div style={C.hint}>
+          开启后：壁纸停止出帧、小组件与菜单栏轮询降到 {game?.pollMs ? game.pollMs / 1000 : 5}s、毛玻璃与阴影关闭。
+          判据用系统的 SHQueryUserNotificationState，不猜进程名——普通全屏浏览器视频不会误触发。
         </div>
       </div>
 

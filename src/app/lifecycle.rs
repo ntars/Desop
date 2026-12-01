@@ -60,6 +60,12 @@ fn start_services(app: &AppHandle) {
     tracing::info!("显示器配置：{} 块屏", displays.entries.len());
     crate::app::displays::spawn_watch(app.clone());
 
+    // §6.15：剪贴板历史（内存态，700ms 轮询序列号）
+    crate::app::clipboard_history::spawn_watch(app.clone());
+
+    // §6.9：游戏模式（全屏游戏 → 壁纸停帧、轮询降频）
+    crate::app::game_mode::spawn_watch(app.clone());
+
     // T-M7-04：拉起守护进程（找不到 watchdog exe 时只 WARN，主程序照常跑）
     if crate::app::config::load(app).guard.enabled {
         match crate::app::guard::start(app) {

@@ -43,6 +43,11 @@
   - T-M3-11 持久化（位置/尺寸/页码/配置存盘，重启恢复；clamp_pos 夹进屏幕）
   - T-M3-12 分页（滚轮翻页 + 底部圆点指示，page_count 按 placements 计算）
   - T-M3-13 系统监控采集（GetSystemTimes / GlobalMemoryStatusEx / GetDiskFreeSpaceEx + 电池）
+  - T-M3-14 菜单栏插件系统（`src/parts/menubar_plugin.rs`：清单扫描、校验 id/refreshMs/width/source/process；`src/parts/menubar.rs` 状态项扩至9种 cpu/memory/disk/bluetooth/dnd；前端 `Menubar.tsx` 插件渲染组件与固定项时钟/控制中心/托盘折叠）
+  - T-M5-02 壁纸功耗策略（`src/wallpaper/scheduler.rs` PowerState：低电量<20%停播、电池供电降帧15fps、4K+60fps强制30fps；`src/wallpaper/mod.rs` 接入 `pause_reason_with_game`，前端 `Wallpaper.tsx` 播放参数视图与4K降帧提示）
+  - T-M5-03 游戏模式（`src/app/game_mode.rs`：`SHQueryUserNotificationState` 检测 D3D 全屏独占、5s轮询降级；前端设置页游戏模式卡片手动开/强制关/自动）
+  - T-M4-15 托盘子菜单化（`src/app/tray_ui.rs` 分组子菜单：部件/窗口与桌面/系统集成，新增 `toggle_widgets` 与 `toggle_wallpaper`）
+  - T-M4-16 剪贴板历史（`src/app/clipboard_history.rs`：纯内存态、700ms轮询 `GetClipboardSequenceNumber`，密码管理器标记跳过；去重靠文本哈希，置顶不受容量淘汰影响上限60条；`src/platform/win32/clipboard.rs` 补充 `read_text/write_text/ignore_marked/sequence`）
   - T-M4-01 灵动岛外壳（顶部居中胶囊：窗口按折叠态建、always_on_top、`place_top_center` 改尺寸保持居中）
   - T-M4-02 五部分开关（shell/system_events/notifications/file_shelf/expand_panel；shell 关掉即隐藏窗口）
   - T-M4-03 展开收起动画（悬停 hover_delay 展开、移开 collapse_delay 收起，duration_ms 可配，窗口真变尺寸）
@@ -69,6 +74,7 @@
   - T-M6-10 Per-Monitor DPI V2（M1 已有 `SetProcessDpiAwarenessContext`；本轮补壁纸窗口 `ScaleFactorChanged → new_inner_size` 建议矩形重设，设置页显示当前 `devicePixelRatio` 百分比）
   - T-M6-11 显示器热插拔（`displays::spawn_watch` 2 秒轮询屏 id 集合，变化即同步配置 + `display:changed` 广播 + 壁纸层按新主屏重铺）
   - T-M5-01 引擎门面与生命周期（`wp_state/set/clear/stop/pause` + `WallpaperPersist` 落盘 + 启动 `restore` + 独立设置窗口 `app/settings_window.rs`，切换不泄漏：槽位复用、槽位上限 4、`persist()` 先比后写）
+  - T-M5-13 NovaKit 超时/降级核对（`src/ipc/novakit.rs`：命名管道 `\\.\pipe\novakit-ipc` 带500ms超时，失败降级为直接启动 NovaKit 主程序；Cargo.toml 新增 `Win32_System_Pipes`）
   - T-M5-02 静态图渲染（`fill: cover/contain/stretch/tile` 四模式，`Wallpaper.tsx` 走 `<img>` + object-fit）
   - T-M5-03 视频渲染（WebView2 `<video>`，硬件解码交给 Chromium；不另起 MF/D3D11 管线，理由见「与手册的偏差」）
   - T-M5-04 视频循环与播放控制（`looping`/`muted`/`volume`/暂停；`wp:pause` 到达前端时真调 `video.pause()`）

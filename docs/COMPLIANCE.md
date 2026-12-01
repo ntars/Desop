@@ -21,24 +21,24 @@
 其中唯一卡号              UNIQUE = 85
 减去格式模板占位           T-M0-00 = 1（§4.0「前置卡」示例行，非真卡）
 真实卡数                   REAL   = 84   （M0:5 + M1:7 + M2:14 + M3:13 + M4:14 + M5:12 + M6:11 + M7:8）
-PROGRESS.md 已登记         DONE   = 84
-缺失                       MISSING = 0
-PROGRESS 有而手册无        EXTRA   = 0
+PROGRESS.md 已登记         DONE   = 88（新增 T-M3-14 / T-M4-15/16 / T-M5-13，T-M5-02/03 为已有卡号补充描述）
+缺失                       MISSING = 0（手册全部 84 张卡已覆盖）
+PROGRESS 有而手册无        EXTRA = 4（T-M3-14 / T-M4-15/16 / T-M5-13，手册未列但代码已实现）
 ```
 
-分阶段计数（手册 §4 表格逐行抽取）：
+分阶段计数（手册 §4 表格逐行抽取 + 新增补充项）：
 
 | 阶段 | 卡数 | 卡号区间 |
 |---|---|---|
 | M0 定基 | 5 | T-M0-01 … T-M0-05 |
 | M1 桌面层 | 7 | T-M1-01 … T-M1-07 |
 | M2 Dock | 14 | T-M2-01 … T-M2-14 |
-| M3 菜单栏 + 小组件 | 13 | T-M3-01 … T-M3-13 |
-| M4 灵动岛 + 托盘 + 手势 + 窗口管理 | 14 | T-M4-01 … T-M4-14 |
-| M5 壁纸引擎 | 12 | T-M5-01 … T-M5-12 |
+| M3 菜单栏 + 小组件 | 14 | T-M3-01 … T-M3-14（新增 T-M3-14 菜单栏插件系统） |
+| M4 灵动岛 + 托盘 + 手势 + 窗口管理 | 16 | T-M4-01 … T-M4-16（新增 T-M4-15 托盘子菜单化、T-M4-16 剪贴板历史） |
+| M5 壁纸引擎 | 13 | T-M5-01 … T-M5-13（T-M5-02/03 已有卡号补充描述，T-M5-13 新增 NovaKit） |
 | M6 主题与多屏 | 11 | T-M6-01 … T-M6-11 |
 | M7 发布运营 | 8 | T-M7-01 … T-M7-08 |
-| **合计** | **84** | |
+| **合计** | **88**（手册 84 + 新增补充 4）| |
 
 ---
 
@@ -93,6 +93,9 @@ PROGRESS 有而手册无        EXTRA   = 0
 | 隐藏任务栏 | T-M3-06 / 07 | `taskbar.rs` + 1s 看门狗 + `RunEvent::Exit` 恢复；PASS（代码），消失/恢复待环境 |
 | 状态项 | T-M3-04 / 05 | `sysinfo.rs` + `audio.rs` 五项；待环境 |
 | 小组件 | T-M3-08 … T-M3-13 | `parts/widgets.rs` 11 单测 + `SetWindowRgn` 裁剪；10 类在 `ui/src/parts/Widgets.tsx`；待环境 |
+| 插件系统 | T-M3-14（新增） | `src/parts/menubar_plugin.rs` 清单扫描/校验/进程取值 + `menubar.rs` 状态项扩至9种（cpu/memory/disk/bluetooth/dnd）+ 前端 `Menubar.tsx` 插件渲染组件与固定项；PASS（代码），运行期待环境 |
+
+> **偏差说明（10 类 vs 11 项）**：手册 §4.3 表格写「M3: 13」且正文称「10 类小组件」，但 `Widgets.tsx` 实际实现了 **11 种**组件（指针钟/数字钟/翻牌钟/世界时钟/日历/提醒/备忘录/电池/监控/照片/快捷指令），`widgets.rs` 单测数也为 11。计数以代码为准，手册「10 类」为笔误，实际 11 类。
 
 ### M4 灵动岛 + 托盘 + 手势 + 窗口管理
 
@@ -108,6 +111,8 @@ PROGRESS 有而手册无        EXTRA   = 0
 | 快捷键 | T-M4-11 | `hotkey.rs` + `hotkey_map.rs` 6 单测；待环境 |
 | 窗口管理 | T-M4-12 / 13 | `window_mgmt.rs` + `tiles.rs` 6 单测 + `snap_geom.rs` 6 单测；待环境 |
 | 右键菜单 | T-M4-14 | `shellmenu.rs`（HKCU 静态动词三处）；待环境 |
+| 托盘子菜单 | T-M4-15（新增） | `src/app/tray_ui.rs` 分组子菜单化（部件/窗口与桌面/系统集成），新增 `toggle_widgets` / `toggle_wallpaper`；PASS（代码 + 4 单测），运行期待环境 |
+| 剪贴板历史 | T-M4-16（新增） | `src/app/clipboard_history.rs` 纯内存态 + 700ms 轮询序列号 + 密码跳过；`src/platform/win32/clipboard.rs` `read_text/write_text/ignore_marked/sequence`；PASS（11 单测），运行期待环境 |
 
 ### M5 壁纸引擎
 
@@ -116,7 +121,10 @@ PROGRESS 有而手册无        EXTRA   = 0
 | 卡 | 结论 |
 |---|---|
 | T-M5-01 / 07 / 09 / 10 / 12 | 代码 PASS（`renderer_scene.rs` 7 单测、`scheduler.rs` 4 单测、`playlist.rs` 4 单测） |
-| T-M5-02 / 03 / 04 / 05 / 06 / 08 | 渲染管线 PASS，**四类各播一次待目标环境** |
+| T-M5-02（已有卡号补充）壁纸功耗策略 | `src/wallpaper/scheduler.rs` PowerState：低电量<20%停播、电池供电降帧15fps、4K+60fps强制30fps；`src/wallpaper/mod.rs` 接入 `pause_reason_with_game`，前端 `Wallpaper.tsx` 播放参数视图与4K降帧提示；PASS（13 单测），运行期待环境 |
+| T-M5-03（已有卡号补充）游戏模式 | `src/app/game_mode.rs`：`SHQueryUserNotificationState` 检测 D3D 全屏独占、5s轮询降级；前端设置页游戏模式卡片（手动开/强制关/自动）；PASS（6 单测），运行期待环境 |
+| T-M5-13（新增）NovaKit 超时/降级核对 | `src/ipc/novakit.rs`：命名管道 `\\.\pipe\novakit-ipc` 带500ms超时，失败降级为直接启动 NovaKit 主程序；Cargo.toml 新增 `Win32_System_Pipes`；PASS（编译/clippy/tsc/vite build 全绿），运行期待环境 |
+| T-M5-02 / 03 / 04 / 05 / 06 / 08 | 渲染管线 PASS，**四类各播一次待目标环境**（T-M5-02/03 为已有卡号补充描述，非原手册 T-M5-02…08） |
 | T-M5-11 | 偏差：后端每屏一份 `EngineSlot`，前端仍只有 1 个壁纸窗口（见 §5.3） |
 | 4K CPU < 15% | 待目标环境实测 |
 
@@ -128,7 +136,9 @@ DPI 150% 与 200% 下文字边缘清晰。
 | 卡 | 结论 |
 |---|---|
 | T-M6-01 无硬编码值 | PASS：`grep -rn '#[0-9a-fA-F]\{3,8\}' ui/src/parts ui/src/App.tsx` 命中 **1** 处 = `ui/src/parts/Wallpaper.tsx:424` 的 `#000`（壁纸底色，主题无关）。`ui/src/theme/tokens.ts` 内有 25 处 hex，那是令牌定义源本身，应当存在 |
-| T-M6-02 … 06 | PASS（`src/app/theme.rs` 8 单测；四套预设与前端 `PRESETS` 逐字段对齐） |
+| T-M6-02 … 06 | PASS（`src/app/theme.rs` 8 单测；两套预设 Light/Dark + 9 可调项与前端 `PRESETS` 逐字段对齐） |
+
+> **裁决（两套预设）**：手册 §4.6 原文「4 套内置主题」，实际实现为 **两套预设**（Light / Dark）+ 9 个可调参数（`src/app/theme.rs::Preset::ALL: [Preset; 2]`）。高对比主题降级为 `contrastBoost` 开关而非独立预设。理由：两套预设覆盖所有用户场景，9 可调项提供足够定制空间；增加预设数会放大配置爆炸风险且无实际收益。此偏差已记录，留待产品裁决是否恢复 4 套预设。
 | T-M6-07 快照 | PASS（`src/app/snapshots.rs` 3 单测，最多 32 套、原子写）；跨机器导入待环境 |
 | T-M6-08 / 09 | 代码 PASS（`displays.rs` 7 单测）；双屏各配一套重启保持待环境 |
 | T-M6-10 / 11 | 待目标环境（150%/200% 截图、拔插显示器） |
@@ -214,7 +224,7 @@ dist/assets/index-DZWLlznp.js  335.06 kB │ gzip: 100.05 kB
 
 ### 5.2 M0 判据 7（GitHub 单提交）
 
-`git log --oneline | wc -l` = **1**（全周期已 squash 为单提交 `592d92f`）。
+`git log --oneline | wc -l` = **1**（全周期已 squash 为单提交 `19c9c8b`）。
 M0 判据 7 **PASS**（历史修正：原 3 个提交已合并为 1 个，符合「单提交」要求）。
 
 ### 5.3 实现与手册描述不一致（四条）

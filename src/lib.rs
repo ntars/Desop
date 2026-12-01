@@ -12,6 +12,10 @@ pub mod wallpaper;
 use tauri::Manager;
 
 pub fn run() -> anyhow::Result<()> {
+    // §6.10：主进程存活互斥体必须在任何窗口创建之前建好，
+    // 否则守护可能在「主进程刚起但还没建互斥体」的空档里误判并重复拉起。
+    app::single_instance::acquire()?;
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             // 第二次启动：先看是不是右键菜单带过来的 --open/--settings
@@ -46,6 +50,18 @@ pub fn run() -> anyhow::Result<()> {
             parts::menubar::part_menubar_state,
             parts::menubar::part_menubar_prefs,
             parts::menubar::part_menubar_taskbar,
+            parts::menubar::part_menubar_plugins,
+            parts::menubar::part_menubar_plugin_toggle,
+            parts::menubar::part_menubar_plugin_value,
+            parts::menubar::part_menubar_plugin_click,
+            parts::menubar::part_menubar_plugin_reveal,
+            app::game_mode::part_game_mode_state,
+            app::game_mode::part_game_mode_set,
+            app::clipboard_history::clip_state,
+            app::clipboard_history::clip_pin,
+            app::clipboard_history::clip_remove,
+            app::clipboard_history::clip_clear,
+            app::clipboard_history::clip_use,
             parts::widgets::part_widgets_state,
             parts::widgets::part_widgets_add,
             parts::widgets::part_widgets_move,

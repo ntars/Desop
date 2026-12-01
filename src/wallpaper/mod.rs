@@ -77,6 +77,8 @@ pub enum FillMode {
     Stretch,
     /// 原始尺寸平铺
     Tile,
+    /// 原始尺寸居中，不重复（§6.5.2 的第五种）
+    Center,
 }
 
 /// 单屏壁纸配置。
@@ -103,7 +105,7 @@ impl Default for WallpaperConfig {
             kind: WallpaperKind::Image,
             source: String::new(),
             fill: FillMode::Cover,
-            fps: 60,
+            fps: 30,
             muted: true,
             volume: 0.0,
             looping: true,
@@ -115,7 +117,7 @@ impl Default for WallpaperConfig {
 impl WallpaperConfig {
     pub fn normalized(mut self) -> Self {
         if !scheduler::FPS_CHOICES.contains(&self.fps) {
-            self.fps = 60;
+            self.fps = 30;
         }
         self.volume = self.volume.clamp(0.0, 1.0);
         if self.muted {
@@ -229,6 +231,33 @@ pub struct WallpaperState {
     pub primary: String,
     pub playlist: playlist::Playlist,
     pub playlist_running: bool,
+    /// 停播原因（`fullscreen` / `user` / `battery`），`None` = 正在播
+    pub pause_reason: Option<String>,
+    /// 电源状态，前端用来显示「电池供电，已降到 15fps」这类提示
+    pub power: PowerView,
+    /// 每屏的实际播放参数
+    pub playback: Vec<PlaybackView>,
+}
+
+/// 电源状态视图（§6.5.3）。
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PowerView {
+    pub on_battery: bool,
+    pub battery_percent: Option<i32>,
+}
+
+/// 某一块屏的实际播放参数。
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackView {
+    pub monitor: String,
+    /// 实际出帧率，0 = 不出帧
+    pub fps: u32,
+    /// 是否播动画（副屏恒 false，显示静态首帧）
+    pub animate: bool,
+    /// 因分辨率被动降帧（4K + 60 → 30）
+    pub capped_by_resolution: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -286,14 +315,72 @@ pub fn primary_monitor_id(app: &AppHandle) -> String {
 pub fn build_state(app: &AppHandle) -> WallpaperState {
     let (slots, user_paused, fullscreen) =
         with_state(|st| (st.slots.clone(), st.user_paused, st.fullscreen));
+
+    // §6.5.3：电源状态参与决策。快照失败按「交流电」处理——
+    // 宁可多耗一点电，也不要因为读不到电池就让用户的动态壁纸停掉。
+    let snap = crate::platform::sysinfo().snapshot().unwrap_or_default();
+    let power = scheduler::PowerState {
+        on_battery: snap.battery_percent.is_some() && !snap.battery_charging,
+        battery_percent: snap.battery_percent,
+    };
+    // 用户手动暂停 > 游戏模式 > 全屏 > 低电量（§6.5.3 + §6.9）
+    let pause = scheduler::pause_reason_with_game(
+        fullscreen,
+        user_paused,
+        &power,
+        crate::app::game_mode::is_on(),
+    );
+
+    let mons = monitors(app);
+    let primary = mons
+        .iter()
+        .find(|m| m.primary)
+        .map(|m| m.id.clone())
+        .unwrap_or_default();
+
+    let playback: Vec<PlaybackView> = mons
+        .iter()
+        .map(|m| {
+            let cfg = slots
+                .iter()
+                .find(|s| s.monitor == m.id)
+                .or_else(|| slots.iter().find(|s| s.monitor.is_empty()))
+                .map(|s| s.config.clone())
+                .unwrap_or_default();
+            let (fps_capped, capped_by_resolution) =
+                scheduler::cap_for_resolution(cfg.fps, m.width, m.height);
+            let animate = scheduler::should_animate_on(&m.id, &primary, pause);
+            PlaybackView {
+                monitor: m.id.clone(),
+                fps: if animate {
+                    if pause.is_some() {
+                        0
+                    } else {
+                        scheduler::effective_fps_power(fps_capped, fullscreen, user_paused, &power)
+                    }
+                } else {
+                    0
+                },
+                animate,
+                capped_by_resolution,
+            }
+        })
+        .collect();
+
     WallpaperState {
         slots,
-        paused: scheduler::should_pause(fullscreen, user_paused),
+        paused: pause.is_some(),
         fullscreen,
-        monitors: monitors(app),
-        primary: primary_monitor_id(app),
+        monitors: mons,
+        primary,
         playlist: playlist::get(),
         playlist_running: playlist::is_running(),
+        pause_reason: pause.map(|r| r.as_str().to_string()),
+        power: PowerView {
+            on_battery: power.on_battery,
+            battery_percent: power.battery_percent,
+        },
+        playback,
     }
 }
 
@@ -552,7 +639,8 @@ mod tests {
             ..Default::default()
         }
         .normalized();
-        assert_eq!(c.fps, 60, "非法帧率回落到 60");
+        assert_eq!(WallpaperConfig::default().fps, 30, "默认帧率是 30");
+        assert_eq!(c.fps, 30, "非法帧率回落到默认 30（§6.5.2）");
         assert_eq!(c.volume, 0.0, "静音时音量归零");
         assert_eq!(c.kind, WallpaperKind::Image);
     }

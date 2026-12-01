@@ -33,8 +33,8 @@ pub fn params(muted: bool, volume: f32, looping: bool, fill: FillMode) -> VideoP
     let object_fit = match fill {
         FillMode::Contain => "contain",
         FillMode::Stretch => "fill",
-        // 视频不做平铺（没有意义），Tile 也按 cover
-        FillMode::Cover | FillMode::Tile => "cover",
+        // 视频不做平铺/居中缩放（没有意义），Tile 与 Center 都按 cover
+        FillMode::Cover | FillMode::Tile | FillMode::Center => "cover",
     };
     VideoParams {
         muted,

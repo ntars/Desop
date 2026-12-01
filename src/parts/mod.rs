@@ -5,6 +5,7 @@ pub mod file_shelf;
 pub mod icon_mac;
 pub mod island;
 pub mod menubar;
+pub mod menubar_plugin;
 pub mod mission;
 pub mod tray;
 pub mod widgets;

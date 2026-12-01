@@ -14,6 +14,57 @@ pub mod tiles;
 pub mod win32;
 pub mod window_filter;
 
+#[cfg(windows)]
+pub use win32::clipboard::{
+    ignore_marked as clipboard_ignore_marked, read_text as read_clipboard_text,
+    sequence as clipboard_sequence,
+};
+#[cfg(windows)]
+pub use win32::game_fullscreen;
+
+#[cfg(windows)]
+pub fn write_clipboard_text(text: &str) -> Result<()> {
+    win32::clipboard::write_text(text)
+}
+
+#[cfg(not(windows))]
+pub fn read_clipboard_text() -> Option<String> {
+    None
+}
+
+#[cfg(not(windows))]
+pub fn clipboard_ignore_marked() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn clipboard_sequence() -> u32 {
+    0
+}
+
+#[cfg(not(windows))]
+pub fn write_clipboard_text(_text: &str) -> Result<()> {
+    Ok(())
+}
+/// 主进程存活互斥体（§6.10）。句柄由主进程持有到退出，守护用它判断存活。
+#[cfg(windows)]
+pub use win32::mutex::{create_main_mutex, main_mutex_exists};
+
+#[cfg(not(windows))]
+pub fn game_fullscreen() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn create_main_mutex() -> Result<()> {
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn main_mutex_exists() -> bool {
+    false
+}
+
 /// 平台窗口句柄。Windows 上即 HWND，其它平台为不透明整数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WindowHandle(pub isize);
@@ -165,6 +216,10 @@ pub struct SysSnapshot {
     pub volume_percent: u8,
     pub volume_muted: bool,
     pub online: bool,
+    /// 蓝牙无线电是否开着（`bthserv` 在跑）。台式机无蓝牙时恒 `false`。
+    pub bluetooth_on: bool,
+    /// 专注助手 / 勿扰是否开启。
+    pub dnd_on: bool,
     /// 输入法/键盘布局的本地化名称，如 `中文(简体，中国)`。
     pub input_method: String,
 }

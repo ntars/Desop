@@ -137,6 +137,76 @@ fn online() -> bool {
     }
 }
 
+/// 蓝牙：查 `bthserv` 服务是否在跑（权威来源，用户关蓝牙时服务会停）。
+fn bluetooth_on() -> bool {
+    use windows::Win32::System::Services::{
+        CloseServiceHandle, OpenSCManagerW, OpenServiceW, QueryServiceStatus, SC_MANAGER_CONNECT,
+        SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_STATUS,
+    };
+    // SAFETY: 句柄成对释放；查询失败一律当「关」。
+    unsafe {
+        let Ok(scm) = OpenSCManagerW(None, None, SC_MANAGER_CONNECT) else {
+            return false;
+        };
+        let name = windows::core::HSTRING::from("bthserv");
+        let svc = OpenServiceW(scm, &name, SERVICE_QUERY_STATUS);
+        let out = match svc {
+            Ok(h) => {
+                let mut st = SERVICE_STATUS::default();
+                let ok = QueryServiceStatus(h, &mut st).is_ok();
+                let _ = CloseServiceHandle(h);
+                ok && st.dwCurrentState == SERVICE_RUNNING
+            }
+            Err(_) => false,
+        };
+        let _ = CloseServiceHandle(scm);
+        out
+    }
+}
+
+/// 勿扰（专注助手）：`NOC_GLOBAL_SETTING_TOASTS_ENABLED = 0` 即通知被关掉。
+/// 读不到（老系统 / 键不存在）按「关」处理——状态项显示 `—` 会更让人困惑。
+fn dnd_on() -> bool {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY_CURRENT_USER, KEY_QUERY_VALUE, REG_DWORD,
+    };
+    let path: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\0"
+        .encode_utf16()
+        .collect();
+    let value: Vec<u16> = "NOC_GLOBAL_SETTING_TOASTS_ENABLED\0"
+        .encode_utf16()
+        .collect();
+    // SAFETY: 所有指针指向本函数栈上的缓冲区；键句柄成对关闭。
+    unsafe {
+        let mut key = Default::default();
+        if RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(path.as_ptr()),
+            None,
+            KEY_QUERY_VALUE,
+            &mut key,
+        )
+        .is_err()
+        {
+            return false;
+        }
+        let mut kind = REG_DWORD;
+        let mut data: u32 = 1;
+        let mut size = std::mem::size_of::<u32>() as u32;
+        let rc = RegQueryValueExW(
+            key,
+            PCWSTR(value.as_ptr()),
+            None,
+            Some(&mut kind),
+            Some(&mut data as *mut u32 as *mut u8),
+            Some(&mut size),
+        );
+        let _ = RegCloseKey(key);
+        rc.is_ok() && data == 0
+    }
+}
+
 fn input_method() -> String {
     // SAFETY: 纯查询；GetForegroundWindow 可能为空，此时用线程布局。
     unsafe {
@@ -181,6 +251,8 @@ pub fn snapshot() -> Result<SysSnapshot> {
         volume_percent,
         volume_muted,
         online: online(),
+        bluetooth_on: bluetooth_on(),
+        dnd_on: dnd_on(),
         input_method: input_method(),
     })
 }

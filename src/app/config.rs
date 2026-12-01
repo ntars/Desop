@@ -75,8 +75,6 @@ impl Default for WidgetsConfig {
 #[serde(default)]
 pub struct AppConfig {
     pub version: u32,
-    /// M6：完整主题配置（原先只是一个字符串 preset 名）
-    pub theme: crate::app::theme::ThemeConfig,
     pub dock: DockConfig,
     pub menubar: crate::parts::menubar::MenubarConfig,
     pub widgets: WidgetsConfig,
@@ -88,6 +86,9 @@ pub struct AppConfig {
     pub displays: crate::app::displays::DisplaysConfig,
     pub autostart: crate::app::autostart::AutoStartConfig,
     pub guard: crate::app::guard::GuardConfig,
+    /// 游戏模式（§6.9）
+    #[serde(default)]
+    pub game: crate::app::game_mode::GameModeConfig,
     /// 首次运行向导是否已走完（T-M7-07）
     #[serde(default)]
     pub onboarded: bool,
@@ -108,7 +109,6 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             version: CONFIG_VERSION,
-            theme: crate::app::theme::ThemeConfig::default(),
             dock: DockConfig::default(),
             menubar: crate::parts::menubar::MenubarConfig::default(),
             widgets: WidgetsConfig::default(),
@@ -120,6 +120,7 @@ impl Default for AppConfig {
             displays: crate::app::displays::DisplaysConfig::default(),
             autostart: crate::app::autostart::AutoStartConfig::default(),
             guard: crate::app::guard::GuardConfig::default(),
+            game: crate::app::game_mode::GameModeConfig::default(),
             onboarded: false,
             portable: false,
         }
@@ -187,13 +188,21 @@ pub fn load(app: &tauri::AppHandle) -> AppConfig {
     }
 }
 
+/// 读取配置，按 §6.11 的三级回退：
+/// 主文件 → `config.backup.json` → 默认值（并把坏文件另存 `config.corrupt.json`）。
 pub fn load_from(path: &Path) -> AppConfig {
     match std::fs::read(path) {
         Ok(bytes) => match serde_json::from_slice::<AppConfig>(&bytes) {
             Ok(cfg) => cfg,
             Err(e) => {
-                tracing::warn!("配置解析失败（{}），使用默认配置：{e}", path.display());
-                AppConfig::default()
+                tracing::warn!("配置解析失败（{}），尝试备份：{e}", path.display());
+                // 坏文件留证：用户报障时能看到「哪一版写坏了」，也方便手工修回
+                let corrupt = path.with_extension("corrupt.json");
+                let _ = std::fs::copy(path, &corrupt);
+                load_backup(path).unwrap_or_else(|| {
+                    tracing::warn!("备份也不可用，使用默认配置");
+                    AppConfig::default()
+                })
             }
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => AppConfig::default(),
@@ -204,10 +213,34 @@ pub fn load_from(path: &Path) -> AppConfig {
     }
 }
 
-/// 原子写入：先写 `<name>.tmp`，再 rename 覆盖。
+/// `config.json` → `config.backup.json`
+pub fn backup_path(path: &Path) -> PathBuf {
+    path.with_extension("backup.json")
+}
+
+/// 读备份；不存在或也坏了就返回 `None`。
+fn load_backup(path: &Path) -> Option<AppConfig> {
+    let bak = backup_path(path);
+    let bytes = std::fs::read(&bak).ok()?;
+    match serde_json::from_slice::<AppConfig>(&bytes) {
+        Ok(cfg) => Some(cfg),
+        Err(e) => {
+            tracing::warn!("备份解析也失败（{}）：{e}", bak.display());
+            None
+        }
+    }
+}
+
+/// 原子写入：先把旧文件复制成 `config.backup.json`，再写 `<name>.tmp` 并 rename 覆盖。
+///
+/// 备份发生在「写之前」，所以备份永远是**上一版成功落盘的配置**，
+/// 不会出现「备份和主文件一起坏」。
 pub fn write_config_atomic(path: &Path, cfg: &AppConfig) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
+    }
+    if path.exists() {
+        let _ = std::fs::copy(path, backup_path(path));
     }
     let tmp = path.with_extension("json.tmp");
     let data = serde_json::to_vec_pretty(cfg)?;
@@ -277,6 +310,61 @@ mod tests {
         let dir = tmp_dir("cfg-corrupt");
         let path = dir.join("config.json");
         std::fs::write(&path, b"{ not json").unwrap();
+        assert_eq!(load_from(&path), AppConfig::default());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn every_write_creates_backup_of_previous_version() {
+        let dir = tmp_dir("cfg-backup");
+        let path = dir.join("config.json");
+        let cfg = AppConfig {
+            onboarded: true,
+            ..AppConfig::default()
+        };
+        write_config_atomic(&path, &cfg).unwrap();
+        // 第一版写下去时没有旧文件，所以还没有备份
+        assert!(!backup_path(&path).exists(), "首次写入不该产生空备份");
+
+        let cfg = AppConfig {
+            onboarded: false,
+            ..AppConfig::default()
+        };
+        write_config_atomic(&path, &cfg).unwrap();
+        let bak: AppConfig =
+            serde_json::from_slice(&std::fs::read(backup_path(&path)).unwrap()).unwrap();
+        assert!(bak.onboarded, "备份必须是上一版（onboarded=true）");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn corrupt_main_file_falls_back_to_backup_and_keeps_evidence() {
+        let dir = tmp_dir("cfg-restore");
+        let path = dir.join("config.json");
+        let good = AppConfig {
+            onboarded: true,
+            ..AppConfig::default()
+        };
+        write_config_atomic(&path, &good).unwrap();
+        // 制造「主文件被写坏、备份是好的」这个场景
+        std::fs::copy(&path, backup_path(&path)).unwrap();
+        std::fs::write(&path, b"{ broken").unwrap();
+
+        let cfg = load_from(&path);
+        assert!(cfg.onboarded, "坏主文件应回落到备份（onboarded=true）");
+        assert!(
+            path.with_extension("corrupt.json").exists(),
+            "坏文件必须另存为 config.corrupt.json"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn corrupt_main_and_corrupt_backup_yield_default() {
+        let dir = tmp_dir("cfg-both-bad");
+        let path = dir.join("config.json");
+        std::fs::write(&path, b"{ broken").unwrap();
+        std::fs::write(backup_path(&path), b"{ also broken").unwrap();
         assert_eq!(load_from(&path), AppConfig::default());
         std::fs::remove_dir_all(&dir).unwrap();
     }

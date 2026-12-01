@@ -35,6 +35,13 @@ pub fn layout(fill: FillMode) -> ImageLayout {
             background_repeat: "no-repeat",
             use_img: true,
         },
+        // 居中：原尺寸、不重复、四周留空
+        FillMode::Center => ImageLayout {
+            object_fit: "none",
+            background_size: "auto",
+            background_repeat: "no-repeat",
+            use_img: true,
+        },
         FillMode::Stretch => ImageLayout {
             object_fit: "fill",
             background_size: "100% 100%",

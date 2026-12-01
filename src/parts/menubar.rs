@@ -7,10 +7,25 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 
+use crate::parts::menubar_plugin;
 use crate::platform::{self, LocalClock, MenuEntry, SysSnapshot};
 
 /// 五项系统状态（手册 T-M3-04）。
-pub const STATUS_KINDS: [&str; 5] = ["time", "battery", "volume", "network", "ime"];
+/// 内置状态项（§6.3.2）：除三个固定项外，用户可开关的就是这九个。
+///
+/// `time` 不在其中——时钟是**固定项**，不可关闭。老配置里如果还存着
+/// `kind: "time"`，[`normalize_status_items`] 会把它丢掉，前端恒画时钟。
+pub const STATUS_KINDS: [&str; 9] = [
+    "battery",
+    "volume",
+    "network",
+    "ime",
+    "cpu",
+    "memory",
+    "disk",
+    "bluetooth",
+    "dnd",
+];
 
 pub const DEFAULT_HEIGHT: u32 = 28;
 pub const MIN_HEIGHT: u32 = 20;
@@ -149,6 +164,11 @@ pub struct StatusView {
     pub volume: String,
     pub network: String,
     pub ime: String,
+    pub cpu: String,
+    pub memory: String,
+    pub disk: String,
+    pub bluetooth: String,
+    pub dnd: String,
 }
 
 pub fn status_view(clock: &LocalClock, snap: &SysSnapshot) -> StatusView {
@@ -165,7 +185,37 @@ pub fn status_view(clock: &LocalClock, snap: &SysSnapshot) -> StatusView {
         } else {
             snap.input_method.clone()
         },
+        cpu: format_cpu(snap.cpu_percent),
+        memory: format_memory(snap.mem_percent),
+        disk: format_disk(snap.disk_percent),
+        bluetooth: format_bluetooth(snap.bluetooth_on),
+        dnd: format_dnd(snap.dnd_on),
     }
+}
+
+/// `CPU 12%`
+pub fn format_cpu(percent: f32) -> String {
+    format!("CPU {}%", percent.round().clamp(0.0, 100.0) as i32)
+}
+
+/// `内存 48%`
+pub fn format_memory(percent: f32) -> String {
+    format!("内存 {}%", percent.round().clamp(0.0, 100.0) as i32)
+}
+
+/// `磁盘 71%`
+pub fn format_disk(percent: f32) -> String {
+    format!("磁盘 {}%", percent.round().clamp(0.0, 100.0) as i32)
+}
+
+/// `蓝牙 开` / `蓝牙 关`
+pub fn format_bluetooth(on: bool) -> String {
+    format!("蓝牙 {}", if on { "开" } else { "关" })
+}
+
+/// `勿扰 开` / `勿扰 关`
+pub fn format_dnd(on: bool) -> String {
+    format!("勿扰 {}", if on { "开" } else { "关" })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -263,6 +313,197 @@ pub fn current_state(with_menus: bool) -> MenubarState {
         status: status_view(&clock, &snap),
         app,
     }
+}
+
+// ───────────── 插件清单（§6.3.2–6.3.4） ─────────────
+
+/// 前端看到的单个插件。
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginView {
+    pub id: String,
+    pub name: String,
+    pub width: u32,
+    pub refresh_ms: u64,
+    /// `builtin` / `process`
+    pub kind: String,
+    pub has_icon: bool,
+    pub enabled: bool,
+    /// 清单里的点击行为原文，前端不用解释，点击时交给后端
+    pub click: String,
+    pub dir: String,
+}
+
+/// 一屏所需的全部插件信息。
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginsView {
+    /// 三个固定项（不可关）
+    pub fixed: Vec<String>,
+    pub plugins: Vec<PluginView>,
+    /// 清单坏掉的目录：前端要**显示路径**让人自己修
+    pub broken: Vec<menubar_plugin::Broken>,
+    /// 插件根目录，界面上给一个「打开文件夹」用
+    pub root: String,
+}
+
+fn data_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    app.path()
+        .app_data_dir()
+        .map_err(|e| format!("找不到数据目录：{e}"))
+}
+
+fn prefs_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(data_dir(app)?.join("menubar-plugins.json"))
+}
+
+/// 扫一遍 + 套上启停状态。
+pub fn plugins_view(app: &tauri::AppHandle) -> Result<PluginsView, String> {
+    let root = menubar_plugin::plugins_root(&data_dir(app)?);
+    let prefs = menubar_plugin::PluginPrefs::load(&prefs_path(app)?);
+    let scan = menubar_plugin::scan_root(&root);
+    let plugins = scan
+        .loaded
+        .into_iter()
+        .map(|l| PluginView {
+            enabled: prefs.is_enabled(&l.manifest.id),
+            click: l
+                .manifest
+                .click
+                .clone()
+                .unwrap_or_else(|| "none".to_string()),
+            kind: match l.manifest.source {
+                menubar_plugin::Source::Builtin { .. } => "builtin".to_string(),
+                menubar_plugin::Source::Process { .. } => "process".to_string(),
+            },
+            id: l.manifest.id,
+            name: l.manifest.name,
+            width: l.manifest.width,
+            refresh_ms: l.manifest.refresh_ms,
+            has_icon: l.has_icon,
+            dir: l.dir,
+        })
+        .collect();
+    Ok(PluginsView {
+        fixed: menubar_plugin::FIXED_ITEMS
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+        plugins,
+        broken: scan.broken,
+        root: root.display().to_string(),
+    })
+}
+
+#[tauri::command]
+pub fn part_menubar_plugins(app: tauri::AppHandle) -> Result<String, String> {
+    serde_json::to_string(&plugins_view(&app)?).map_err(|e| e.to_string())
+}
+
+/// 开/关一个插件。关掉只是不显示，清单还在，随时能开回来。
+#[tauri::command]
+pub fn part_menubar_plugin_toggle(
+    app: tauri::AppHandle,
+    id: String,
+    enabled: bool,
+) -> Result<String, String> {
+    let path = prefs_path(&app)?;
+    let mut prefs = menubar_plugin::PluginPrefs::load(&path);
+    prefs.set(&id, enabled);
+    prefs
+        .save(&path)
+        .map_err(|e| format!("写入插件状态失败：{e}"))?;
+    part_menubar_plugins(app)
+}
+
+/// 取一次插件当前值。
+///
+/// 失败语义（§6.3.4）：返回 `(text, err)`，前端保留上一次成功值，
+/// 连续 [`menubar_plugin::MAX_CONSECUTIVE_FAILURES`] 次失败后显示 `—` 并禁用。
+#[tauri::command]
+pub fn part_menubar_plugin_value(app: tauri::AppHandle, id: String) -> Result<String, String> {
+    let root = menubar_plugin::plugins_root(&data_dir(&app)?);
+    let scan = menubar_plugin::scan_root(&root);
+    let Some(loaded) = scan.loaded.into_iter().find(|l| l.manifest.id == id) else {
+        return Ok(
+            serde_json::json!({"text": null, "error": "插件不存在或清单已损坏"}).to_string(),
+        );
+    };
+    let dir = std::path::PathBuf::from(&loaded.dir);
+    let out = match &loaded.manifest.source {
+        menubar_plugin::Source::Builtin { name } => Ok(builtin_text(
+            name,
+            &platform::sysinfo().snapshot().unwrap_or_default(),
+        )),
+        menubar_plugin::Source::Process { name } => menubar_plugin::run_process(&dir, name),
+    };
+    let body = match out {
+        Ok(text) => serde_json::json!({"text": text, "error": null}),
+        Err(e) => serde_json::json!({"text": null, "error": e}),
+    };
+    Ok(body.to_string())
+}
+
+/// 内置插件的取值。名字已在清单校验里白名单过，这里只做映射。
+pub fn builtin_text(name: &str, snap: &SysSnapshot) -> String {
+    match name {
+        "battery" => format_battery(snap.battery_percent, snap.battery_charging),
+        "volume" => format_volume(snap.volume_percent, snap.volume_muted),
+        "network" => format_network(snap.online),
+        "ime" => {
+            if snap.input_method.is_empty() {
+                "EN".into()
+            } else {
+                snap.input_method.clone()
+            }
+        }
+        "cpu" => format_cpu(snap.cpu_percent),
+        "memory" => format_memory(snap.mem_percent),
+        "disk" => format_disk(snap.disk_percent),
+        "bluetooth" => format_bluetooth(snap.bluetooth_on),
+        "dnd" => format_dnd(snap.dnd_on),
+        other => format!("?{other}"),
+    }
+}
+
+/// 点击插件：`none` 什么都不做，`open:` 用系统浏览器，`exec:` 起进程。
+///
+/// `exec` 属于「用户自己装的插件要求执行命令」，清单校验时已经只允许
+/// 无前缀以外的三种形式；首次确认在设置页做（§6.3.2）。
+#[tauri::command]
+pub fn part_menubar_plugin_click(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    let root = menubar_plugin::plugins_root(&data_dir(&app)?);
+    let scan = menubar_plugin::scan_root(&root);
+    let Some(loaded) = scan.loaded.into_iter().find(|l| l.manifest.id == id) else {
+        return Err("插件不存在或清单已损坏".into());
+    };
+    match loaded.manifest.click_action() {
+        menubar_plugin::Click::None => Ok(()),
+        menubar_plugin::Click::Open(url) => platform::launcher()
+            .launch(std::path::Path::new(&url), None, None)
+            .map_err(|e| format!("打开链接失败：{e}")),
+        menubar_plugin::Click::Exec(cmd) => {
+            let dir = std::path::PathBuf::from(&loaded.dir);
+            // 在插件自己的目录里跑，避免相对路径跑到主程序目录去
+            std::process::Command::new("cmd")
+                .args(["/C", &cmd])
+                .current_dir(&dir)
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("执行失败：{e}"))
+        }
+    }
+}
+
+/// 在资源管理器里打开插件目录（用户手动装插件用）。
+#[tauri::command]
+pub fn part_menubar_plugin_reveal(app: tauri::AppHandle) -> Result<(), String> {
+    let root = menubar_plugin::plugins_root(&data_dir(&app)?);
+    std::fs::create_dir_all(&root).map_err(|e| format!("创建插件目录失败：{e}"))?;
+    platform::launcher()
+        .launch(&root, None, None)
+        .map_err(|e| format!("打开目录失败：{e}"))
 }
 
 #[tauri::command]
@@ -404,19 +645,22 @@ mod tests {
         ];
         let out = normalize_status_items(&given);
         assert_eq!(out.len(), STATUS_KINDS.len());
-        assert_eq!(out[0].kind, "ime");
-        assert_eq!(out[1].kind, "time");
-        assert!(!out[1].visible);
-        // 剩余三项补齐为隐藏
-        assert!(out[2..].iter().all(|i| !i.visible));
+        assert_eq!(out[0].kind, "ime", "用户排序要保留");
+        assert!(
+            !out.iter().any(|i| i.kind == "time" || i.kind == "bogus"),
+            "固定项与未知项都要被丢掉"
+        );
+        // 其余八项补齐为隐藏
+        assert!(out[1..].iter().all(|i| !i.visible));
     }
 
     #[test]
     fn menubar_visible_items_filters_hidden() {
         let mut c = MenubarConfig::default();
+        let first = c.status_items[0].kind.clone();
         c.status_items[0].visible = false;
-        assert!(c.visible_items().iter().all(|i| i.kind != "time"));
-        assert_eq!(c.visible_items().len(), 4);
+        assert!(c.visible_items().iter().all(|i| i.kind != first));
+        assert_eq!(c.visible_items().len(), STATUS_KINDS.len() - 1);
     }
 
     #[test]
@@ -460,13 +704,18 @@ mod tests {
     }
 
     #[test]
-    fn menubar_status_view_composes_all_five() {
+    fn menubar_status_view_composes_all_builtins() {
         let snap = SysSnapshot {
             battery_percent: Some(66),
             battery_charging: true,
             volume_percent: 40,
             volume_muted: false,
             online: true,
+            bluetooth_on: true,
+            dnd_on: false,
+            cpu_percent: 12.4,
+            mem_percent: 48.6,
+            disk_percent: 71.2,
             input_method: "中文(简体)".into(),
             ..Default::default()
         };
@@ -476,5 +725,24 @@ mod tests {
         assert_eq!(v.volume, "40%");
         assert_eq!(v.network, "已连接");
         assert_eq!(v.ime, "中文(简体)");
+        assert_eq!(v.cpu, "CPU 12%");
+        assert_eq!(v.memory, "内存 49%");
+        assert_eq!(v.disk, "磁盘 71%");
+        assert_eq!(v.bluetooth, "蓝牙 开");
+        assert_eq!(v.dnd, "勿扰 关");
+    }
+
+    #[test]
+    fn legacy_time_item_is_dropped_from_status_items() {
+        // 固定项不该出现在可开关列表里（§6.3.2）
+        let items = vec![StatusItem::new("time", true), StatusItem::new("cpu", true)];
+        let out = normalize_status_items(&items);
+        assert!(!out.iter().any(|i| i.kind == "time"));
+        assert_eq!(out.len(), STATUS_KINDS.len(), "缺失项要补齐");
+        assert!(out.iter().any(|i| i.kind == "cpu" && i.visible));
+        assert!(
+            out.iter().any(|i| i.kind == "dnd" && !i.visible),
+            "没提到的新项默认关"
+        );
     }
 }

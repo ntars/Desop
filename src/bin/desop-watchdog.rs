@@ -14,8 +14,8 @@
 use std::time::Duration;
 
 use desop::daemon::watchdog::{
-    bye_path, decide, lock_path, pid_alive, WatchdogDecision, LIVE_CHECK_SECS, MAX_SPAWN_FAILURES,
-    RESPAWN_DELAY_SECS,
+    bye_path, decide, lock_path, main_alive, pid_alive, WatchdogDecision, LIVE_CHECK_SECS,
+    MAX_SPAWN_FAILURES, RESPAWN_DELAY_SECS,
 };
 
 fn main() {
@@ -54,9 +54,17 @@ fn main() {
     let _ = std::fs::write(&lock, std::process::id().to_string());
 
     let mut failures: u32 = 0;
+    // 「pid 活着但互斥体不在」的连续次数，用于容忍主进程启动期（§6.10）
+    let mut missing: u32 = 0;
     loop {
         std::thread::sleep(Duration::from_secs(LIVE_CHECK_SECS));
-        if pid_alive(watch) {
+        let alive = main_alive(watch, missing);
+        if !alive && pid_alive(watch) {
+            missing = missing.saturating_add(1);
+        } else {
+            missing = 0;
+        }
+        if alive {
             failures = 0;
             continue;
         }

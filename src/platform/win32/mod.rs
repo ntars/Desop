@@ -18,6 +18,7 @@ pub mod hotkey;
 pub mod icon;
 pub mod launcher;
 pub mod mission;
+pub mod mutex;
 pub mod shellmenu;
 pub mod snapwatch;
 pub mod sysinfo;
@@ -378,5 +379,23 @@ pub fn registry_purge_key(name: &str) -> anyhow::Result<()> {
         Ok(())
     } else {
         anyhow::bail!("RegDeleteTreeW({path}) 失败：{}", rc.0)
+    }
+}
+
+/// §6.9：系统是否报告「有全屏独占应用在跑」。
+///
+/// `SHQueryUserNotificationState` 是 Windows 自己维护的状态机，
+/// 游戏/演示/全屏视频都会让它返回非 `QUNS_ACCEPTS_NOTIFICATIONS`。
+/// 只认 D3D 全屏与演示模式两个值：`QUNS_BUSY` 在普通全屏浏览器视频下
+/// 也会出现，拿它当判据会把看视频误判成打游戏。
+pub fn game_fullscreen() -> bool {
+    use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
+    // SAFETY: 只写栈上的枚举值；失败按「没有」处理。
+    unsafe {
+        let mut state = windows::Win32::UI::Shell::QUERY_USER_NOTIFICATION_STATE::default();
+        if SHQueryUserNotificationState(&mut state).is_err() {
+            return false;
+        }
+        state == QUNS_RUNNING_D3D_FULL_SCREEN
     }
 }
