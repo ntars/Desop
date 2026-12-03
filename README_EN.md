@@ -8,13 +8,13 @@
 >
 > **Topics** (20, English only): `desktop-customization`, `windows`, `desktop-widgets`, `dock`, `dynamic-island`, `macos-style`, `menubar`, `windows-11`, `windows-10`, `desktop-environment`, `taskbar`, `theming`, `rust`, `tauri`, `react`, `typescript`, `wallpaper-engine`, `user-mode`, `lightweight`, `beautification`
 
-![Status](https://img.shields.io/badge/status-skeleton%20%2F%20M0-lightgrey?style=flat-square)
+![Status](https://img.shields.io/badge/status-M7%20code%20complete-blue?style=flat-square)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20%7C%20MIT-blue?style=flat-square)](./LICENSING.md)
 [![Rust](https://img.shields.io/badge/Rust-1.80%2B-DEA584?style=flat-square&logo=rust&logoColor=black)](https://www.rust-lang.org/)
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
 
-> **Current state: `0.0.1`, M6 complete (11 of 11 cards landed in code, `cargo run -q -p xtask -- gate` → ALL PASS).** Window orchestration, platform abstraction and the Win32 implementation for all five parts (dock / menu bar / widgets / dynamic island / wallpaper engine) are in place: **77 task cards** in total (M0 5 / M1 7 / M2 15 / M3 13 / M4 14 / M5 12 / M6 11), **12549 lines** of Rust, **5025 lines** of front end, **165 unit tests**. Next up is M7 (packaging and delivery).
+> **Current state: `0.0.1`, M7 (release operations), 8 of 8 cards landed in code; M0–M7 are complete.** **17426 lines** of Rust, **6119 lines** of TypeScript and **238 unit tests**. `fmt` / `clippy` / `test` / `version` / `acceptance` gates pass; `unsafe` currently has **1 failure** (`src/ipc/novakit.rs` calls Win32 directly outside `platform/`). Win32 runtime and release artifacts await Windows verification.
 >
 > **Platform scope: Windows only.** The development machine is macOS, so Win32 code cannot be compiled or verified there — every runtime acceptance must be marked "pending Windows verification".
 
@@ -35,7 +35,7 @@
 
 **One-line positioning**: install it and Windows gets a macOS-like desktop; close it when you no longer want it, and not a byte of the system was ever touched.
 
-**Current version**: `0.0.1` ([`VERSION`](./VERSION)) ｜ **Stage**: M6 complete, M7 pending ｜ **License**: Apache-2.0 OR MIT
+**Current version**: `0.0.1` ([`VERSION`](./VERSION)) ｜ **Stage**: M7 code complete, runtime acceptance pending on Windows ｜ **License**: Apache-2.0 OR MIT
 
 ### 1.1 The name
 
@@ -370,7 +370,7 @@ Not applicable. Desktop customization needs access to the Win32 desktop window m
 
 ## 8. Quick Start
 
-The following starts Desop with only the dock enabled (**`0.0.1` has no implementation**; this shows target behavior):
+The commands below are implemented in code. Win32 runtime behaviour still requires acceptance on a Windows host.
 
 ```powershell
 # Launch (all parts by default)
@@ -386,21 +386,7 @@ The following starts Desop with only the dock enabled (**`0.0.1` has no implemen
 .\desop.exe --status
 ```
 
-Expected output (target behavior):
-
-```text
-[INFO] Desop 0.0.1 starting
-[INFO] config loaded: C:\Users\ntars\AppData\Roaming\Desop\config.json
-[INFO] parts: dock=on menubar=off widgets=off island=off wallpaper=off
-[INFO] embedded into desktop layer (WorkerW: 0x000A1234)
-[INFO] tray icon ready
-```
-
-**Actual output today**:
-
-```text
-[ERROR] feature not implemented (M0 scope)
-```
+Code-level baseline: M7 (release operations) is complete, `fmt` / `clippy` / `test` / `version` / `acceptance` gates pass, and 238 Rust unit tests pass. The `unsafe` gate currently has one failure: `src/ipc/novakit.rs` calls Win32 outside `platform/`. Runtime output and installer artifacts are not yet verified on Windows.
 
 ---
 
@@ -560,7 +546,7 @@ Method: `cargo bench` + Windows Performance Analyzer.
 
 **Tuning**: disable the wallpaper engine on low-end machines; per-monitor wallpapers scale cost linearly.
 
-> These are targets. `0.0.1` has no implementation, and Windows performance cannot be verified from the development machine.
+> These are targets. M7 code is landed; Windows performance cannot be verified from the development machine.
 
 ---
 
@@ -584,21 +570,21 @@ Method: `cargo bench` + Windows Performance Analyzer.
 
 **Reporting vulnerabilities**: <ntars@qq.com> (subject `[Desop Security]`).
 
-Security policy: see [SECURITY.md](./SECURITY.md) (to be added).
+Security policy: see [SECURITY.md](./SECURITY.md).
 
 ---
 
 ## 14. Compatibility
 
-| Dimension | Supported | Verification status |
+| Dimension | Target | Verification status |
 |---|---|---|
-| Windows 10 | 1809+ (x64) | Planned M3, **pending** |
-| Windows 11 | 21H2+ (x64 / arm64) | Planned M3, **pending** |
+| Windows 10 | 1809+ (x64) | Code landed; pending Windows host acceptance |
+| Windows 11 | 21H2+ (x64 / arm64) | Code landed; pending Windows host acceptance |
 | Windows 8.1 | Unsupported | — |
-| macOS | **Unsupported** (code retained, no build) | — |
-| Linux | **Unsupported** | — |
-| WebView2 | Bundled with Windows 11; install on Windows 10 | — |
-| Multi-monitor | Supported (Per-Monitor DPI V2) | Planned M2, **pending** |
+| macOS | Unsupported (code retained, no build) | — |
+| Linux | Unsupported | — |
+| WebView2 | Bundled with Windows 11; install on Windows 10 | Pending host verification |
+| Multi-monitor | Per-Monitor DPI V2 | Code landed; pending Windows host acceptance |
 
 **Explicitly unsupported**: Windows 10 before 1809, Windows 8.1 and earlier, 32-bit, ARM32.
 
@@ -606,64 +592,50 @@ Security policy: see [SECURITY.md](./SECURITY.md) (to be added).
 
 ## 15. Known Issues and Limitations
 
-**Known issues**
+**Current boundary**: M0–M7 code is complete, but Win32 runtime and release artifacts still require a Windows host. The `unsafe` gate has one failure (`src/ipc/novakit.rs` calls Win32 outside `platform/`).
 
-| Issue | Impact | Workaround | Tracking |
-|---|---|---|---|
-| Development machine is macOS; Win32 cannot be verified locally | Everything | None | [TODO.md](./TODO.md) item 1 |
-| Five-part window orchestration unimplemented | Entire UI | None | [TODO.md](./TODO.md) |
-| "Minimize to dock" needs hooks and is inherently unreliable | Window minimize behavior | Feature off by default | [TODO.md](./TODO.md) |
-| Undocumented APIs may break in system updates | Desktop-layer embedding | Degrade to bottom-most ordinary window | [TODO.md](./TODO.md) |
-
-**Current limitations**: `0.0.1` is a skeleton and cannot display any part.
-
-**Not yet implemented**
-
-| Feature | Reason | Status |
+| Item | Impact | Current handling |
 |---|---|---|
-| Five-part windows | M0–M2 scope | Scheduled |
-| Ten widget types | M3 scope | Scheduled |
-| Wallpaper engine | M4 scope | Scheduled |
-| Gestures and fullscreen detection | M4 scope | Scheduled |
-| Multi-monitor and themes | M5 scope | Scheduled |
-| Installer and portable build | M6 scope | Scheduled |
-| Auto-update | M7 scope | Scheduled |
+| Development host is macOS | Win32 runtime cannot be verified locally | Marked as pending; do not claim runtime acceptance |
+| Win32 direct call outside `platform/` | `unsafe` gate fails | Recorded explicitly; not hidden as a passing gate |
+| Undocumented APIs | Desktop-layer embedding may degrade | Degrades to a normal bottom-most window |
+| Process hooks for "minimize to dock" | May be blocked by anti-cheat or security software | Off by default |
+
+**No longer accurate**: "the repository is a skeleton and cannot display any part" and "all features are unimplemented". Those statements described the pre-M7 state and have been removed.
 
 ---
 
 ## 16. Changelog
 
-Versions follow Semantic Versioning and the Keep a Changelog structure. Current version: `0.0.1` (skeleton).
+Versions follow Semantic Versioning and the Keep a Changelog structure. Current version: `0.0.1`, M7 code complete.
 
-Full history: [CHANGELOG.md](./CHANGELOG.md) (to be added).
+Full history: [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
 ## 17. Future Roadmap
 
-> The items below are plans, not delivery commitments; actual scope and timing follow release records.
-
-| Item | Status | Target version |
-|---|---|---|
-| M0 baseline: repo reset, gates established | In progress | `0.0.1` |
-| M1 window foundation: borderless windows + desktop embedding | Not started | `0.1.0` |
-| M2 Dock + menu bar | Not started | `0.2.0` |
-| M3 Ten widget types | Not started | `0.3.0` |
-| M4 Wallpaper engine + dynamic island | Not started | `0.4.0` |
-| M5 Multi-monitor + themes + gestures | Not started | `0.5.0` |
-| M6 Installer and portable build | Not started | `0.6.0` |
-| M7 Auto-update and operations | Not started | `0.7.0` |
+| Item | Code state | Runtime / release state | Target version |
+|---|---|---|---|
+| M0 baseline | Complete | Gates established | `0.0.1` |
+| M1 window foundation | Complete | Pending Win32 acceptance | `0.0.1` |
+| M2 Dock + menu bar | Complete | Pending Win32 acceptance | `0.0.1` |
+| M3 Ten widget types | Complete | Pending Win32 acceptance | `0.0.1` |
+| M4 Wallpaper + dynamic island | Complete | Pending Win32 acceptance | `0.0.1` |
+| M5 Multi-monitor + themes + gestures | Complete | Pending Win32 acceptance | `0.0.1` |
+| M6 Installer and portable build | Complete | Pending artifact verification | `0.0.1` |
+| M7 Auto-update and operations | Complete | Pending release workflow verification | `0.0.1` |
 
 ---
 
 ## 18. Contributing
 
-- Environment setup: **requires Windows 10/11 + Windows SDK** (macOS allows type-checking only)
-- Branch model: branch `feat/<scope>` or `fix/<scope>` from `main`; trunk merges via PR only
+- Environment setup: requires Windows 10/11 + Windows SDK (macOS only supports type checking)
+- Branch model: `feat/<scope>` or `fix/<scope>` from `main`; trunk merges via PR only
 - Commit convention: Conventional Commits
-- PR requirements: single-purpose change, `cargo test` and `pnpm test` green, `cargo clippy` with 0 warnings, **runtime acceptance marked either "verified on Windows" or "pending"**
-- Code of conduct: see [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) (to be added)
-- Issue templates: see [.github/ISSUE_TEMPLATE/](./.github/ISSUE_TEMPLATE/) (to be added)
+- PR requirements: single-purpose change, `cargo test` and `pnpm test` green, `cargo clippy` with 0 warnings; runtime acceptance marked either "verified on Windows" or "pending"
+- Code of conduct: [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
+- Issue templates: [.github/ISSUE_TEMPLATE/](./.github/ISSUE_TEMPLATE/)
 
 **Development manual**: `/Users/ntars/Temp/开发手册/Desop-开发手册.md` (single source of truth, not mirrored in the repo)
 
