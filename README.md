@@ -8,13 +8,13 @@
 >
 > **话题标签 / Topics**（20 个，仅英文）：`desktop-customization`、`windows`、`desktop-widgets`、`dock`、`dynamic-island`、`macos-style`、`menubar`、`windows-11`、`windows-10`、`desktop-environment`、`taskbar`、`theming`、`rust`、`tauri`、`react`、`typescript`、`wallpaper-engine`、`user-mode`、`lightweight`、`beautification`
 
-![Status](https://img.shields.io/badge/status-skeleton%20%2F%20M0-lightgrey?style=flat-square)
+![Status](https://img.shields.io/badge/status-M7%20code%20complete-blue?style=flat-square)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.80%2B-DEA584?style=flat-square&logo=rust&logoColor=black)](https://www.rust-lang.org/)
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
 
-> **当前状态：`0.0.1`，M6 完成（11/11 卡代码落地，`cargo run -q -p xtask -- gate` → ALL PASS）。** 五个部件（Dock / 菜单栏 / 小组件 / 灵动岛 / 壁纸引擎）的窗口编排、平台抽象与 Win32 实装均已落地；累计 **77 张任务卡**（M0 5 / M1 7 / M2 15 / M3 13 / M4 14 / M5 12 / M6 11），Rust 侧 **12549 行**、前端 **5025 行**、单元测试 **165 个**。下一步是 M7（打包与交付）。
+> **当前状态：`0.0.1`，M7（发布运营）8/8 卡代码落地，M0–M7 全周期完成。** Rust 侧 **17426 行**、前端 **6119 行 TypeScript**、**238 个单元测试**。门禁 `fmt` / `clippy` / `test` / `version` / `acceptance` 均 PASS，`unsafe` 当前 **1 项失败**（`src/ipc/novakit.rs` 在 `platform/` 外直接调用 Win32）。Win32 运行期与发布产物待 Windows 环境验收。
 >
 > **平台范围：仅 Windows。** 开发机是 macOS，Win32 API 无法在本机编译验证——所有运行期验收都必须标注「待 Windows 环境验证」。
 
@@ -35,7 +35,7 @@
 
 **一句话定位**：装了就有一个像 macOS 的 Windows 桌面，不想用了关掉就行，系统一个字节都没被改动。
 
-**当前版本**：`0.0.1`（[`VERSION`](./VERSION)）｜**阶段**：M6 完成，M7 待开｜**许可**：MIT
+**当前版本**：`0.0.1`（[`VERSION`](./VERSION)）｜**阶段**：M7 代码完成，运行期验收待 Windows｜**许可**：MIT
 
 ### 1.1 名字
 
@@ -135,7 +135,7 @@ Windows 的桌面美化已有 MyDockFinder、TranslucentTB、Rainmeter、Wallpap
 | 依赖未文档化 Win32 API | `0x052C` 消息、虚拟桌面 COM 接口可能随系统更新失效 | 固定 Windows 版本，失败时降级为普通置底窗口 |
 | 「最小化到 Dock」需钩子别的进程 | 本质不可靠，可能被反作弊/安全软件拦截 | 降级为「不接管最小化」，仅提供 Dock 启动器功能 |
 | 开发机为 macOS | 无法本机编译运行 Win32 代码 | 类型检查只算部分证据，运行期必须标「待 Windows 环境验证」 |
-| 当前 `0.0.1` | 全部功能未实现 | 无 |
+| 当前 `0.0.1` | Win32 运行期未在本机验证；`unsafe` 门禁当前 1 项失败 | 在 Windows 10/11 实机验收；把 `platform/` 外的 Win32 调用收回平台层 |
 
 ---
 
@@ -372,7 +372,7 @@ desop 0.0.1
 
 ## 八、快速开始
 
-以下示例启动 Desop 并只开启 Dock（**当前 `0.0.1` 无实现**，此为目标形态）：
+以下命令为已落地功能形态；开发机为 macOS，运行期需在 Windows 10/11 实机验收。
 
 ```powershell
 # 启动（默认全部件）
@@ -388,7 +388,7 @@ desop 0.0.1
 .\desop.exe --status
 ```
 
-预期输出（目标形态）：
+预期输出（Windows 实机）：
 
 ```text
 [INFO] Desop 0.0.1 启动
@@ -396,12 +396,6 @@ desop 0.0.1
 [INFO] 部件：dock=on menubar=off widgets=off island=off wallpaper=off
 [INFO] 已嵌入桌面层（WorkerW: 0x000A1234）
 [INFO] 托盘图标已就绪
-```
-
-**当前实际输出**：
-
-```text
-[ERROR] 该功能尚未实现（M0 范围）
 ```
 
 ---
@@ -562,7 +556,7 @@ Desop/
 
 **调优建议**：低配机器关闭壁纸引擎；多屏时每屏独立壁纸会线性增加开销。
 
-> 上述为目标值。当前 `0.0.1` 无实现，且开发机无法验证 Windows 性能。
+> 上述为目标值。开发机为 macOS，Windows 性能需在目标环境实测。
 
 ---
 
@@ -594,13 +588,13 @@ Desop/
 
 | 维度 | 支持范围 | 验证状态 |
 |---|---|---|
-| Windows 10 | 1809+（x64） | 计划 M3，**待验证** |
-| Windows 11 | 21H2+（x64 / arm64） | 计划 M3，**待验证** |
+| Windows 10 | 1809+（x64） | 代码落地，**待 Windows 实机验证** |
+| Windows 11 | 21H2+（x64 / arm64） | 代码落地，**待 Windows 实机验证** |
 | Windows 8.1 | 不支持 | — |
 | macOS | **不支持**（代码保留，不出包） | — |
 | Linux | **不支持** | — |
 | WebView2 | 随 Windows 11 内置；Windows 10 需安装 | — |
-| 多显示器 | 支持（Per-Monitor DPI V2） | 计划 M2，**待验证** |
+| 多显示器 | 支持（Per-Monitor DPI V2） | 代码落地，**待 Windows 实机验证** |
 
 **明确不支持**：Windows 10 1809 之前版本、Windows 8.1 及更早、32 位系统、ARM32。
 
@@ -613,23 +607,23 @@ Desop/
 | 问题描述 | 影响范围 | 临时规避方案 | 跟踪链接 |
 |---|---|---|---|
 | 开发机为 macOS，无法本机验证 Win32 | 全部功能 | 无 | [TODO.md](./TODO.md) 第 1 项 |
-| 五部件窗口编排未实现 | 全部 UI | 无 | [TODO.md](./TODO.md) |
+| 五部件窗口编排已代码落地，Win32 运行期待验 | 全部 UI | Windows 10/11 实机验收 | [TODO.md](./TODO.md) |
 | 「最小化到 Dock」需钩子，本质不可靠 | 窗口最小化行为 | 默认关闭该功能 | [TODO.md](./TODO.md) |
 | 未文档化 API 可能随系统更新失效 | 桌面层嵌入 | 降级为普通置底窗口 | [TODO.md](./TODO.md) |
 
-**当前限制**：`0.0.1` 骨架阶段，不能显示任何部件。
+**当前限制**：`0.0.1` M7 代码完成；Win32 运行期与发布产物待 Windows 环境验证；`unsafe` 门禁当前 1 项失败。
 
 **未实现功能**
 
 | 功能 | 未实现原因 | 计划状态 |
 |---|---|---|
-| 五部件窗口 | M0–M2 范围 | 已排期 |
-| 十类小组件 | M3 范围 | 已排期 |
-| 壁纸引擎 | M4 范围 | 已排期 |
-| 手势与全屏检测 | M4 范围 | 已排期 |
-| 多屏与主题 | M5 范围 | 已排期 |
-| 安装包与绿色版 | M6 范围 | 已排期 |
-| 自动更新 | M7 范围 | 已排期 |
+| 五部件窗口 | M0–M2 已代码落地 | Win32 实机验收待人工 |
+| 十类小组件 | M3 已代码落地 | Win32 实机验收待人工 |
+| 壁纸引擎 | M4 已代码落地 | Win32 实机验收待人工 |
+| 手势与全屏检测 | M4 已代码落地 | Win32 实机验收待人工 |
+| 多屏与主题 | M5 已代码落地 | Win32 实机验收待人工 |
+| 安装包与绿色版 | M7 已代码落地 | 发布产物待目标环境验证 |
+| 自动更新 | M7 已代码落地 | 发布运营待人工 |
 
 ---
 
@@ -647,14 +641,14 @@ Desop/
 
 | 计划项 | 状态 | 目标版本 |
 |---|---|---|
-| M0 定基：仓库归零，门禁成立 | 进行中 | `0.0.1` |
-| M1 窗口基础：无边框窗口 + 桌面层嵌入 | 未开始 | `0.1.0` |
-| M2 Dock + 菜单栏 | 未开始 | `0.2.0` |
-| M3 十类小组件 | 未开始 | `0.3.0` |
-| M4 壁纸引擎 + 灵动岛 | 未开始 | `0.4.0` |
-| M5 多屏 + 主题 + 手势 | 未开始 | `0.5.0` |
-| M6 安装包与绿色版 | 未开始 | `0.6.0` |
-| M7 自动更新与运营 | 未开始 | `0.7.0` |
+| M0 定基：仓库归零，门禁成立 | 已完成 | `0.0.1` |
+| M1 窗口基础：无边框窗口 + 桌面层嵌入 | 已完成 | `0.1.0` |
+| M2 Dock + 菜单栏 | 已完成 | `0.2.0` |
+| M3 十类小组件 | 已完成 | `0.3.0` |
+| M4 壁纸引擎 + 灵动岛 | 已完成 | `0.4.0` |
+| M5 多屏 + 主题 + 手势 | 已完成 | `0.5.0` |
+| M6 安装包与绿色版 | 已完成 | `0.6.0` |
+| M7 自动更新与运营 | 代码完成，运行期验收待 Windows | `0.7.0` |
 
 ---
 
