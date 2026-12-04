@@ -120,6 +120,13 @@
 - `ACCEPTANCE.log` 追加两条（`xtask/src/main.rs` 新增 package 子命令、`build.rs` sidecar 覆盖），`xtask acceptance --verify` → `SKIP: 尚无 ACCEPTANCE.sha256（需人工 --seal）`
 - 未 PASS 项：M0 判据 2（`git ls-files` = 61 与「<50」冲突，判为语义偏差）、M0 判据 7（`git log` = 3，多出两个文档提交）、`ACCEPTANCE.sha256` 缺失
 
+### R-DES-03 修复（2026-12-04）
+- `src/ipc/novakit.rs` 之前直接引用 `windows::Win32::{CreateFileW, ConnectNamedPipe, ...}` 违反 R-DES-03（业务代码不许直接 Win32）
+- 新建 `src/platform/win32/novakit_pipe.rs`：所有 Win32 管道 API（CreateFileW / ConnectNamedPipe / WaitForSingleObject / CreateEventW）集中在此文件
+- `src/platform/win32/mod.rs` 新增 `pub mod novakit_pipe;` + 导出 `novakit_pipe_try_connect()`
+- `src/ipc/novakit.rs` 改为引用 `crate::platform::win32::novakit_pipe_try_connect()`，协议常量（PIPE_NAME / PIPE_TIMEOUT_MS）改为本地定义
+- `cargo run -q -p xtask -- gate` → `gate: ALL PASS`（unsafe 门禁：Win32 调用全部在 platform/ 内）
+
 ### M7（8/8）
 - `cargo test --workspace`：**179 + 3** 全绿（本轮新增 17 个：autostart 3、uninstall 3、wizard 3、update 3、guard 2、watchdog 3）
 - `cargo clippy --workspace --all-targets -- -D warnings`：0 warning（修掉 `unused variable`、两处 `assertions_on_constants` → 改 `const { assert!(..) }`）
