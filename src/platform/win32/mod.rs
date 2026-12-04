@@ -19,6 +19,7 @@ pub mod icon;
 pub mod launcher;
 pub mod mission;
 pub mod mutex;
+pub mod novakit_pipe;
 pub mod shellmenu;
 pub mod snapwatch;
 pub mod sysinfo;
@@ -346,6 +347,11 @@ pub fn system_level() -> &'static dyn SystemLevel {
 }
 pub fn clipboard() -> &'static dyn Clipboard {
     &INSTANCE
+}
+
+/// NovaKit 管道连接（§6.14）。
+pub fn novakit_pipe_try_connect() -> anyhow::Result<()> {
+    novakit_pipe::try_connect_pipe()
 }
 
 /// 进程是否存活（`STILL_ACTIVE == 259`）。
