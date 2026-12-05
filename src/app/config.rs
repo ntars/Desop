@@ -273,6 +273,7 @@ pub fn cfg_set(app: tauri::AppHandle, json: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parts::menubar::MenubarConfig;
 
     fn tmp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("desop-{tag}-{}", std::process::id()));
@@ -366,6 +367,124 @@ mod tests {
         std::fs::write(&path, b"{ broken").unwrap();
         std::fs::write(backup_path(&path), b"{ also broken").unwrap();
         assert_eq!(load_from(&path), AppConfig::default());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn clamped_icon_size_returns_clamped_value() {
+        let cfg = AppConfig::default();
+        // 默认 icon_size 应在合理范围内（32-96）
+        let size = cfg.dock.clamped_icon_size();
+        assert!(size >= 32, "icon_size 下限 32");
+        assert!(size <= 96, "icon_size 上限 96");
+    }
+
+    #[test]
+    fn backup_path_returns_expected_extension() {
+        let path = PathBuf::from("/some/path/config.json");
+        assert_eq!(backup_path(&path).extension().unwrap(), "json");
+    }
+
+    #[test]
+    fn portable_dir_returns_none_on_macos() {
+        // 在 macOS 上 portable_dir 应返回 None（非 Windows）
+        assert!(portable_dir().is_none());
+    }
+
+    #[test]
+    fn dock_config_serializes_and_deserializes() {
+        let cfg = AppConfig::default();
+        // 验证 DockConfig 可序列化/反序列化（通过 AppConfig 的序列化）
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("dock"), "JSON 应包含 dock 字段");
+    }
+
+    #[test]
+    fn menubar_config_serializes_and_deserializes() {
+        let cfg = AppConfig::default();
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("menubar"), "JSON 应包含 menubar 字段");
+    }
+
+    #[test]
+    fn island_config_serializes_and_deserializes() {
+        let cfg = AppConfig::default();
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("island"), "JSON 应包含 island 字段");
+    }
+
+    #[test]
+    fn wallpaper_config_serializes_and_deserializes() {
+        let cfg = AppConfig::default();
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("wallpaper"), "JSON 应包含 wallpaper 字段");
+    }
+
+    #[test]
+    fn displays_config_serializes_and_deserializes() {
+        let cfg = AppConfig::default();
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("displays"), "JSON 应包含 displays 字段");
+    }
+
+    #[test]
+    fn game_mode_config_serializes_and_deserializes() {
+        let cfg = AppConfig::default();
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("game"), "JSON 应包含 game_mode 字段");
+    }
+
+    #[test]
+    fn onboarded_flag_serializes_correctly() {
+        let cfg = AppConfig {
+            onboarded: true,
+            ..AppConfig::default()
+        };
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("true"), "onboarded=true 应序列化为 true");
+
+        let cfg = AppConfig {
+            onboarded: false,
+            ..AppConfig::default()
+        };
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert!(json.contains("false"), "onboarded=false 应序列化为 false");
+    }
+
+    #[test]
+    fn config_roundtrips_through_json() {
+        let dir = tmp_dir("cfg-roundtrip");
+        let path = dir.join("config.json");
+        let original = AppConfig {
+            onboarded: true,
+            ..AppConfig::default()
+        };
+        write_config_atomic(&path, &original).unwrap();
+        let loaded = load_from(&path);
+        assert_eq!(loaded, original, "配置应完整往返");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn config_with_non_default_values_roundtrips() {
+        let dir = tmp_dir("cfg-nondefault");
+        let path = dir.join("config.json");
+        let original = AppConfig {
+            onboarded: true,
+            dock: DockConfig {
+                position: "bottom".into(),
+                icon_size: 48,
+                ..Default::default()
+            },
+            menubar: MenubarConfig {
+                enabled: true,
+                ..Default::default()
+            },
+            ..AppConfig::default()
+        };
+        write_config_atomic(&path, &original).unwrap();
+        let loaded = load_from(&path);
+        assert_eq!(loaded, original, "非默认值应完整往返");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

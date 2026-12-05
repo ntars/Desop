@@ -745,4 +745,51 @@ mod tests {
             "没提到的新项默认关"
         );
     }
+
+    // ── 纯逻辑补充测试（T-M8-03）────────────────────
+
+    #[test]
+    fn format_volume_muted_or_zero() {
+        assert_eq!(format_volume(0, false), "静音");
+        assert_eq!(format_volume(50, true), "静音");
+        assert_eq!(format_volume(100, false), "100%");
+        assert_eq!(format_volume(33, false), "33%");
+    }
+
+    #[test]
+    fn format_network_online_offline() {
+        assert_eq!(format_network(true), "已连接");
+        assert_eq!(format_network(false), "离线");
+    }
+
+    #[test]
+    fn format_cpu_displays_percentage() {
+        assert_eq!(format_cpu(0.0), "CPU 0%");
+        assert_eq!(format_cpu(45.7), "CPU 46%");
+        assert_eq!(format_cpu(99.9), "CPU 100%");
+    }
+
+    #[test]
+    fn format_memory_displays_percentage() {
+        assert_eq!(format_memory(0.0), "内存 0%");
+        assert_eq!(format_memory(72.3), "内存 72%");
+    }
+
+    #[test]
+    fn format_disk_displays_percentage() {
+        assert_eq!(format_disk(0.0), "磁盘 0%");
+        assert_eq!(format_disk(85.6), "磁盘 86%");
+    }
+
+    #[test]
+    fn format_bluetooth_on_off() {
+        assert_eq!(format_bluetooth(true), "蓝牙 开");
+        assert_eq!(format_bluetooth(false), "蓝牙 关");
+    }
+
+    #[test]
+    fn format_dnd_on_off() {
+        assert_eq!(format_dnd(true), "勿扰 开");
+        assert_eq!(format_dnd(false), "勿扰 关");
+    }
 }

@@ -84,3 +84,96 @@ pub fn ping() -> Result<()> {
         bail!("NovaKit 管道未实现（M4 起接入）")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn client_new_starts_at_id_1() {
+        let client = NovaKitClient::new();
+        assert_eq!(client.next_id, 1);
+    }
+
+    #[test]
+    fn next_request_increments_id() {
+        let mut client = NovaKitClient::new();
+
+        let r1 = client.next_request("dock:state", serde_json::json!({}));
+        assert_eq!(r1.id, 1);
+        assert_eq!(r1.method, "dock:state");
+
+        let r2 = client.next_request("wp_set", serde_json::json!({"url": "file:///a.png"}));
+        assert_eq!(r2.id, 2);
+        assert_eq!(r2.method, "wp_set");
+
+        // third request gets id 3
+        let r3 = client.next_request("wp_clear", serde_json::json!({}));
+        assert_eq!(r3.id, 3);
+    }
+
+    #[test]
+    fn is_available_returns_false_on_non_windows() {
+        let client = NovaKitClient::new();
+        assert!(!client.is_available());
+    }
+
+    #[test]
+    fn default_client_is_same_as_new() {
+        let c1 = NovaKitClient::new();
+        let c2: NovaKitClient = Default::default();
+        assert_eq!(c1.next_id, c2.next_id);
+    }
+
+    #[test]
+    fn pipe_name_is_correct() {
+        assert_eq!(PIPE_NAME, r"\\.\pipe\novakit-ipc");
+    }
+
+    #[test]
+    fn pipe_timeout_is_500ms() {
+        assert_eq!(PIPE_TIMEOUT_MS, 500);
+    }
+
+    #[test]
+    fn request_serializes_correctly() {
+        let mut client = NovaKitClient::new();
+        let req = client.next_request("test_method", serde_json::json!({"key": "value"}));
+        let json = serde_json::to_string(&req).unwrap();
+        assert!(json.contains(r#""id":1"#));
+        assert!(json.contains(r#""method":"test_method""#));
+    }
+
+    #[test]
+    fn response_deserializes_ok() {
+        let json = r#"{"id":42,"ok":true}"#;
+        let resp: Response = serde_json::from_str(json).unwrap();
+        assert_eq!(resp.id, 42);
+        assert!(resp.ok);
+        assert!(resp.error.is_none());
+
+        let json_err = r#"{"id":1,"ok":false,"error":"pipe not found"}"#;
+        let resp: Response = serde_json::from_str(json_err).unwrap();
+        assert!(!resp.ok);
+        assert_eq!(resp.error, Some("pipe not found".to_string()));
+    }
+
+    #[test]
+    fn tool_info_serializes() {
+        let info = ToolInfo {
+            id: "dock".to_string(),
+            name: "Dock 控制".to_string(),
+        };
+        let json = serde_json::to_string(&info).unwrap();
+        assert!(json.contains(r#""id":"dock""#));
+        assert!(json.contains(r#""name":"Dock 控制""#));
+    }
+
+    #[test]
+    fn ping_fails_on_non_windows() {
+        let result = ping();
+        assert!(result.is_err());
+        let err = result.unwrap_err().to_string();
+        assert!(err.contains("NovaKit 管道未实现"));
+    }
+}

@@ -584,4 +584,91 @@ mod tests {
         assert_eq!(list[1].progress, Some(0.0));
         clear_events();
     }
+
+    // ── 纯逻辑补充测试（T-M8-04）────────────────────
+
+    #[test]
+    fn volume_text_shows_percentage_when_unmuted() {
+        assert_eq!(volume_text(0.0, false), "0%");
+        assert_eq!(volume_text(0.5, false), "50%");
+        assert_eq!(volume_text(1.0, false), "100%");
+    }
+
+    #[test]
+    fn volume_text_zero_muted_is_always_mute() {
+        assert_eq!(volume_text(0.0, true), "已静音");
+    }
+
+    #[test]
+    fn event_buffer_capped_at_24() {
+        let _g = lock();
+        clear_events();
+        for _i in 0..30 {
+            push_event("n", "any_title", "", None);
+        }
+        let list = events();
+        assert_eq!(list.len(), 24, "事件缓冲上限 24");
+        // 环形缓冲区：最旧的 6 条被丢弃，保留最后 24 条
+        // ID 是递增的 u64（全局 SEQ），丢弃前 6 条后剩余 [last-23..last]
+        assert_eq!(list[23].id - list[0].id, 23); // 相邻事件 ID 差 1
+    }
+
+    #[test]
+    fn event_buffer_preserves_order() {
+        let _g = lock();
+        clear_events();
+        push_event("a", "id1", "", None);
+        push_event("b", "id2", "", None);
+        push_event("a", "id3", "", None); // 同 kind 不会覆盖，只是追加
+        let list = events();
+        assert_eq!(list.len(), 3);
+        // ID 是递增的 u64，按时间排序；title 字段存储传入的字符串
+        assert_eq!(list[0].id + 1, list[1].id); // 相邻事件 ID 差 1
+        assert_eq!(list[1].id + 1, list[2].id);
+        assert_eq!(list[0].title, "id1");
+        assert_eq!(list[1].title, "id2");
+        assert_eq!(list[2].title, "id3");
+    }
+
+    #[test]
+    fn config_normalized_clamp_sizes_bounds() {
+        let c = IslandConfig {
+            collapsed_width: 5,
+            collapsed_height: 5,
+            expanded_width: 2000,
+            expanded_height: 1000,
+            ..Default::default()
+        };
+        let c = c.normalized(); // 调用 normalization 夹到合理区间
+        assert!(c.collapsed_width >= 120, "collapsed_width 下限 120");
+        assert!(c.collapsed_width <= 480, "collapsed_width 上限 480");
+        assert!(c.expanded_width <= 900, "expanded_width 上限 900");
+    }
+
+    #[test]
+    fn config_visible_returns_enabled_and_shell() {
+        let mut c = IslandConfig::default();
+        assert!(c.visible());
+        c.enabled = false;
+        assert!(!c.visible());
+        c.enabled = true;
+        c.parts.shell = false;
+        assert!(!c.visible());
+    }
+
+    #[test]
+    fn config_default_sizes_are_reasonable() {
+        let c = IslandConfig::default();
+        let c = c.normalized();
+        assert!(c.collapsed_width >= 120);
+        assert!(c.expanded_width <= 900);
+        assert!(c.duration_ms > 0);
+    }
+
+    #[test]
+    fn config_expand_collapse_delays() {
+        let c = IslandConfig::default();
+        assert!(c.hover_delay > 0);
+        assert!(c.collapse_delay > 0);
+    }
 }

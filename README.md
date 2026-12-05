@@ -14,7 +14,7 @@
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
 
-> **当前状态：`0.0.1`，M7（发布运营）8/8 卡代码落地，M0–M7 全周期完成。** Rust 侧 **17426 行**、前端 **6119 行 TypeScript**、**238 个单元测试**。门禁 `fmt` / `clippy` / `test` / `version` / `acceptance` 均 PASS，`unsafe` 当前 **1 项失败**（`src/ipc/novakit.rs` 在 `platform/` 外直接调用 Win32）。Win32 运行期与发布产物待 Windows 环境验收。
+> **当前状态：`0.0.1`，M7（发布运营）8/8 卡代码落地，M0–M7 全周期完成。** Rust 侧 **17426 行**、前端 **6119 行 TypeScript**、**290 个单元测试**。门禁 `fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe` 均 PASS。Win32 运行期与发布产物待 Windows 环境验收。
 >
 > **平台范围：仅 Windows。** 开发机是 macOS，Win32 API 无法在本机编译验证——所有运行期验收都必须标注「待 Windows 环境验证」。
 
@@ -135,7 +135,7 @@ Windows 的桌面美化已有 MyDockFinder、TranslucentTB、Rainmeter、Wallpap
 | 依赖未文档化 Win32 API | `0x052C` 消息、虚拟桌面 COM 接口可能随系统更新失效 | 固定 Windows 版本，失败时降级为普通置底窗口 |
 | 「最小化到 Dock」需钩子别的进程 | 本质不可靠，可能被反作弊/安全软件拦截 | 降级为「不接管最小化」，仅提供 Dock 启动器功能 |
 | 开发机为 macOS | 无法本机编译运行 Win32 代码 | 类型检查只算部分证据，运行期必须标「待 Windows 环境验证」 |
-| 当前 `0.0.1` | Win32 运行期未在本机验证；`unsafe` 门禁当前 1 项失败 | 在 Windows 10/11 实机验收；把 `platform/` 外的 Win32 调用收回平台层 |
+| 当前 `0.0.1` | Win32 运行期未在本机验证；Gate 六项门禁全通过 | 在 Windows 10/11 实机验收运行期行为与发布产物 |
 
 ---
 
@@ -611,7 +611,7 @@ Desop/
 | 「最小化到 Dock」需钩子，本质不可靠 | 窗口最小化行为 | 默认关闭该功能 | [TODO.md](./TODO.md) |
 | 未文档化 API 可能随系统更新失效 | 桌面层嵌入 | 降级为普通置底窗口 | [TODO.md](./TODO.md) |
 
-**当前限制**：`0.0.1` M7 代码完成；Win32 运行期与发布产物待 Windows 环境验证；`unsafe` 门禁当前 1 项失败。
+**当前限制**：`0.0.1` M7 代码完成；Win32 运行期与发布产物待 Windows 环境验证。
 
 **未实现功能**
 

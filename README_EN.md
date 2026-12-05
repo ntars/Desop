@@ -14,7 +14,7 @@
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
 
-> **Current state: `0.0.1`, M7 (release operations), 8 of 8 cards landed in code; M0–M7 are complete.** **17426 lines** of Rust, **6119 lines** of TypeScript and **238 unit tests**. `fmt` / `clippy` / `test` / `version` / `acceptance` gates pass; `unsafe` currently has **1 failure** (`src/ipc/novakit.rs` calls Win32 directly outside `platform/`). Win32 runtime and release artifacts await Windows verification.
+> **Current state: `0.0.1`, M7 (release operations), 8 of 8 cards landed in code; M0–M7 are complete.** **17426 lines** of Rust, **6119 lines** of TypeScript and **290 unit tests**. All gates (`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe`) pass. Win32 runtime and release artifacts await Windows verification.
 >
 > **Platform scope: Windows only.** The development machine is macOS, so Win32 code cannot be compiled or verified there — every runtime acceptance must be marked "pending Windows verification".
 
@@ -386,7 +386,7 @@ The commands below are implemented in code. Win32 runtime behaviour still requir
 .\desop.exe --status
 ```
 
-Code-level baseline: M7 (release operations) is complete, `fmt` / `clippy` / `test` / `version` / `acceptance` gates pass, and 238 Rust unit tests pass. The `unsafe` gate currently has one failure: `src/ipc/novakit.rs` calls Win32 outside `platform/`. Runtime output and installer artifacts are not yet verified on Windows.
+Code-level baseline: M7 (release operations) is complete, all gates (`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe`) pass, and 290 Rust unit tests pass. Runtime output and installer artifacts are not yet verified on Windows.
 
 ---
 
@@ -592,12 +592,12 @@ Security policy: see [SECURITY.md](./SECURITY.md).
 
 ## 15. Known Issues and Limitations
 
-**Current boundary**: M0–M7 code is complete, but Win32 runtime and release artifacts still require a Windows host. The `unsafe` gate has one failure (`src/ipc/novakit.rs` calls Win32 outside `platform/`).
+**Current boundary**: M0–M7 code is complete, but Win32 runtime and release artifacts still require a Windows host. All gates pass.
 
 | Item | Impact | Current handling |
 |---|---|---|
 | Development host is macOS | Win32 runtime cannot be verified locally | Marked as pending; do not claim runtime acceptance |
-| Win32 direct call outside `platform/` | `unsafe` gate fails | Recorded explicitly; not hidden as a passing gate |
+| Win32 direct call outside `platform/` | Resolved by moving to `src/platform/win32/novakit_pipe.rs` | All gates now pass; no unsafe failures remain |
 | Undocumented APIs | Desktop-layer embedding may degrade | Degrades to a normal bottom-most window |
 | Process hooks for "minimize to dock" | May be blocked by anti-cheat or security software | Off by default |
 

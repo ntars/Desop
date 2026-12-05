@@ -587,4 +587,105 @@ mod tests {
         }
         assert!(WidgetSize::parse("huge").is_none());
     }
+
+    // ── 纯逻辑补充测试（T-M8-02） ─────────────────────
+
+    #[test]
+    fn widgets_overlaps_detects_intersection() {
+        let a = p("a", 0, 0, 100, 100, 0);
+        // 完全重叠
+        assert!(overlaps(&a, 0, 0, 100, 100));
+        // 部分重叠（右下角）
+        assert!(overlaps(&a, 50, 50, 100, 100));
+        // 刚好接触边缘（不重叠）
+        assert!(!overlaps(&a, 100, 0, 50, 50));
+        assert!(!overlaps(&a, 0, 100, 50, 50));
+        // 完全不相交
+        assert!(!overlaps(&a, 200, 200, 50, 50));
+        // 包含关系（小矩形在大矩形内部）
+        assert!(overlaps(&a, 25, 25, 50, 50));
+    }
+
+    #[test]
+    fn widgets_overlaps_edge_cases() {
+        let a = p("a", 10, 20, 80, 60, 0);
+        // 左边缘接触（x=10 vs x=-70，不重叠）
+        assert!(!overlaps(&a, -70, 20, 80, 60));
+        // 右边缘接触（x=90 vs x=90，不重叠）
+        assert!(!overlaps(&a, 90, 20, 80, 60));
+        // 上边缘接触（y=20 vs y=-40，不重叠）
+        assert!(!overlaps(&a, 10, -40, 80, 60));
+        // 下边缘接触（y=80 vs y=80，不重叠）
+        assert!(!overlaps(&a, 10, 80, 80, 60));
+    }
+
+    #[test]
+    fn widgets_default_data_source_returns_expected() {
+        assert_eq!(default_data_source("world_clock"), "Asia/Tokyo");
+        assert_eq!(default_data_source("photos"), "");
+        // 其他没有数据源的组件返回空字符串
+        assert_eq!(default_data_source("clock_digital"), "");
+        assert_eq!(default_data_source("calendar"), "");
+        assert_eq!(default_data_source("reminder"), "");
+        assert_eq!(default_data_source("memo"), "");
+        assert_eq!(default_data_source("battery"), "");
+        assert_eq!(default_data_source("monitor"), "");
+        assert_eq!(default_data_source("quick_command"), "");
+    }
+
+    #[test]
+    fn widgets_default_size_all_kinds() {
+        // 验证所有 11 种组件的尺寸映射（Small=160×160, Medium=344×160, Large=344×344）
+        let sizes: Vec<(&str, (u32, u32))> = vec![
+            ("clock_pointer", (160, 160)), // Small (default)
+            ("clock_digital", (160, 160)), // Small (default)
+            ("clock_flip", (344, 160)),    // Medium
+            ("world_clock", (344, 160)),   // Medium
+            ("calendar", (344, 344)),      // Large
+            ("reminder", (344, 160)),      // Medium
+            ("notes", (344, 344)),         // Large
+            ("battery", (160, 160)),       // Small (default)
+            ("monitor", (344, 344)),       // Large
+            ("photos", (344, 344)),        // Large
+            ("shortcuts", (344, 160)),     // Medium
+        ];
+        for (kind, expected) in sizes {
+            assert_eq!(default_size(kind), expected, "{kind} 尺寸不匹配");
+        }
+    }
+
+    #[test]
+    fn widgets_widget_size_dims() {
+        assert_eq!(WidgetSize::Small.dims(), (160, 160));
+        assert_eq!(WidgetSize::Medium.dims(), (344, 160));
+        assert_eq!(WidgetSize::Large.dims(), (344, 344));
+        assert_eq!(WidgetSize::Custom.dims(), (240, 240));
+    }
+
+    #[test]
+    fn widgets_find_free_slot_fills_grid_row_first() {
+        // 验证行优先策略：先填满一行再换行
+        let existing = vec![p("a", 16, 16, 80, 80, 0)];
+        let (_x, y) = find_free_slot(&existing, 0, 80, 80, 400, 200, 16);
+        // (16+80=96) 位置被占，应该跳到下一个可用位置
+        // 行优先：先试 (16, 96)，如果不行再试 (96, 16)
+        assert!(y >= 16);
+    }
+
+    #[test]
+    fn widgets_find_free_slot_returns_margin_when_full() {
+        // 当屏幕完全填满时，返回 margin（调用方应提示用户）
+        let existing = vec![p("a", 16, 16, 384, 184, 0)]; // 几乎填满 400x200
+        let (x, y) = find_free_slot(&existing, 0, 80, 80, 400, 200, 16);
+        // 应该返回 margin (16, 16)，即使有重叠（屏幕已满）
+        assert_eq!((x, y), (16, 16));
+    }
+
+    #[test]
+    fn widgets_widget_size_parse_invalid() {
+        assert!(WidgetSize::parse("").is_none());
+        assert!(WidgetSize::parse("smallx").is_none());
+        assert!(WidgetSize::parse("SMALL").is_none()); // 大小写敏感
+        assert!(WidgetSize::parse("tiny").is_none());
+    }
 }

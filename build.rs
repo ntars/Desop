@@ -17,5 +17,5 @@ fn main() {
         println!("cargo:warning=sidecar 缺失（{sidecar}），本次构建跳过 bundle.externalBin");
         std::env::set_var("TAURI_CONFIG", r#"{"bundle":{"externalBin":[]}}"#);
     }
-    tauri_build::build()
+    tauri_build::build();
 }
