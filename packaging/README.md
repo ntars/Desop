@@ -55,7 +55,7 @@ Desop-0.0.1-portable/
 ├─ desop-watchdog.exe      守护进程（可删，删了不自动恢复）
 ├─ desop-portable.txt      便携标记 → 配置写 data\
 ├─ README.txt              一句话说明
-├─ LICENSE / LICENSE
+├─ LICENSE
 └─ data/                   首次运行时创建
 ```
 

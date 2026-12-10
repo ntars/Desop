@@ -531,8 +531,6 @@ Desop/
 ├── ERRORS.md               # 返工三元组
 ├── TODO.md                 # 待决清单（含「待 Windows 环境验证」首项）
 ├── LICENSE                 # MIT
-├── LICENSE             # MIT
-├── LICENSE            # 分层说明
 └── THIRD-PARTY.md                  # 第三方依赖
 ```
 
@@ -668,13 +666,13 @@ Desop/
 
 ## 十九、版权与许可
 
-Copyright © 2026 星玖工作室 Ntarstudio. Licensed under MIT.
+Copyright © 2026 星玖工作室 Ntarstudio. Licensed under the MIT License.
 
-本项目采用 **MIT** 许可，全文见 [LICENSE](./LICENSE)。
+本项目采用 **MIT 许可**，全文见 [LICENSE](./LICENSE)。全部源码、文档与构建脚本统一适用，不按目录区分，不存在第二套许可。
 
 ---
 
-## 二十、THIRD-PARTY.md 合规声明
+## 二十、第三方组件与商标声明
 
 本项目使用第三方 Rust crate 与 npm 包，其许可证与版权信息摘要见 [THIRD-PARTY.md](./THIRD-PARTY.md)。本章不替代 THIRD-PARTY.md 文件。
 
@@ -688,7 +686,7 @@ Copyright © 2026 星玖工作室 Ntarstudio. Licensed under MIT.
 
 - 版本号：[`VERSION`](./VERSION)
 - 变更记录：[`PROGRESS.md`](./PROGRESS.md)（阶段台账）、[`ERRORS.md`](./ERRORS.md)（缺陷记录）、[`TODO.md`](./TODO.md)
-- 第三方与许可：[`THIRD-PARTY.md`](./THIRD-PARTY.md)、[`LICENSE`](./LICENSE)、[`LICENSE`](./LICENSE)、[`LICENSE`](./LICENSE)
+- 第三方与许可：[`THIRD-PARTY.md`](./THIRD-PARTY.md)、[`LICENSE`](./LICENSE)
 - 构建配置：[`Cargo.toml`](./Cargo.toml)、[`tauri.conf.json`](./tauri.conf.json)、[`build.rs`](./build.rs)
 - 视觉基线：[`docs/visual-baseline/README.md`](./docs/visual-baseline/README.md)
 - 全周期对账（84 卡 / 8 组退出标准 / 12 条判据逐条结论）：[`docs/COMPLIANCE.md`](./docs/COMPLIANCE.md)
@@ -696,4 +694,4 @@ Copyright © 2026 星玖工作室 Ntarstudio. Licensed under MIT.
 
 ---
 
-<sub>星玖工作室 Ntarstudio · ©2026 Ntarstudio. Licensed under MIT.</sub>
+<sub>星玖工作室 Ntarstudio · ©2026 Ntarstudio. Licensed under the MIT License.</sub>

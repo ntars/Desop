@@ -163,4 +163,4 @@ on first launch.
 
 ## 8. License
 
-MIT. See [LICENSE](../LICENSE).
+MIT License. See [LICENSE](../LICENSE).

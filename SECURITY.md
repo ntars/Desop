@@ -76,4 +76,4 @@
 
 ---
 
-相关文件：[`README.md`](./README.md) ｜ [`THIRD-PARTY.md`](./THIRD-PARTY.md) ｜ [`LICENSE`](./LICENSE)
+相关文件：[`README.md`](./README.md) ｜ [`THIRD-PARTY.md`](./THIRD-PARTY.md)

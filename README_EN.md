@@ -521,8 +521,6 @@ Desop/
 ├── ERRORS.md               # rework triples
 ├── TODO.md                 # open decisions (first item: pending Windows verification)
 ├── LICENSE                 # MIT
-├── LICENSE             # MIT
-├── LICENSE            # layered licensing
 └── THIRD-PARTY.md                  # third-party dependencies
 ```
 
@@ -643,15 +641,15 @@ Full history: [CHANGELOG.md](./CHANGELOG.md).
 
 ## 19. License
 
-Copyright © 2026 Ntarstudio. Licensed under MIT.
+Copyright © 2026 Ntarstudio. Licensed under the MIT License.
 
-This project is licensed under **MIT**; see [LICENSE](./LICENSE).
+This project is licensed under the **MIT License**; see [LICENSE](./LICENSE). It applies uniformly to all source code, documentation and build scripts.
 
 ---
 
 ## 20. THIRD-PARTY.md Compliance Statement
 
-This project uses third-party Rust crates and npm packages; license and copyright summaries are in [THIRD-PARTY.md](./THIRD-PARTY.md). This section does not replace the THIRD-PARTY.md file.
+This project uses third-party Rust crates and npm packages; license and copyright summaries are in [THIRD-PARTY.md](./THIRD-PARTY.md). This section does not replace that file.
 
 **macOS**: this project is an independent implementation and is not affiliated with, sponsored by or endorsed by Apple Inc. macOS, Aqua and Dock are trademarks of Apple Inc. No Apple assets are reused.
 
@@ -663,7 +661,7 @@ This project uses third-party Rust crates and npm packages; license and copyrigh
 
 - Version: [`VERSION`](./VERSION)
 - Change records: [`PROGRESS.md`](./PROGRESS.md) (stage ledger), [`ERRORS.md`](./ERRORS.md) (defect log), [`TODO.md`](./TODO.md)
-- Third party and licensing: [`THIRD-PARTY.md`](./THIRD-PARTY.md), [`LICENSE`](./LICENSE), [`LICENSE`](./LICENSE), [`LICENSE`](./LICENSE)
+- Third party and licensing: [`THIRD-PARTY.md`](./THIRD-PARTY.md), [`LICENSE`](./LICENSE)
 - Build configuration: [`Cargo.toml`](./Cargo.toml), [`tauri.conf.json`](./tauri.conf.json), [`build.rs`](./build.rs)
 - Visual baseline: [`docs/visual-baseline/README.md`](./docs/visual-baseline/README.md)
 - Full-cycle compliance ledger (84 cards / 8 exit criteria / 12 acceptance items): [`docs/COMPLIANCE.md`](./docs/COMPLIANCE.md)
@@ -671,4 +669,4 @@ This project uses third-party Rust crates and npm packages; license and copyrigh
 
 ---
 
-<sub>Ntarstudio · ©2026 Ntarstudio. Licensed under MIT.</sub>
+<sub>Ntarstudio · ©2026 Ntarstudio. Licensed under the MIT License.</sub>
