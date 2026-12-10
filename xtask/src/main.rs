@@ -499,10 +499,10 @@ fn package_green(root: &Path) -> Result<()> {
             }
         ),
     )?;
-    for lic in ["LICENSE", "LICENSE"] {
-        let p = root.join(lic);
+    for file in ["LICENSE", "THIRD-PARTY.md"] {
+        let p = root.join(file);
         if p.is_file() {
-            std::fs::copy(&p, out.join(lic))?;
+            std::fs::copy(&p, out.join(file))?;
         }
     }
 
