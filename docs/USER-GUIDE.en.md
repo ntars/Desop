@@ -1,4 +1,4 @@
-# Desop User Guide (0.0.1)
+# Desop User Guide (1.0.0)
 
 For **users**. Building from source is covered in [README_EN](../README_EN.md).
 
@@ -10,7 +10,7 @@ Two options.
 
 ### 1.1 Installer (recommended)
 
-Download `Desop_0.0.1_x64-setup.exe` and run it.
+Download `Desop_1.0.0_x64-setup.exe` and run it.
 
 - **No administrator rights**: installs to `%LOCALAPPDATA%\Desop`, writes only `HKCU`.
 - The installer bootstraps WebView2 if it is missing (requires network).
@@ -18,7 +18,7 @@ Download `Desop_0.0.1_x64-setup.exe` and run it.
 
 ### 1.2 Portable
 
-Download `Desop-0.0.1-portable.zip`, extract anywhere, run `desop.exe`.
+Download `Desop-1.0.0-portable.zip`, extract anywhere, run `desop.exe`.
 
 - Config, snapshots and icon cache all live in `data\` next to the exe —
   copying the folder is a complete migration.

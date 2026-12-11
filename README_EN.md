@@ -14,7 +14,7 @@
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
 
-> **Current state: `0.0.1`, M7 (release operations), 8 of 8 cards landed in code; M0–M7 are complete.** **17426 lines** of Rust, **6119 lines** of TypeScript and **290 unit tests**. All gates (`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe`) pass. Win32 runtime and release artifacts await Windows verification.
+> **Current state: `1.0.0`, M7 (release operations), 8 of 8 cards landed in code; M0–M7 are complete.** **17426 lines** of Rust, **6119 lines** of TypeScript and **288 unit tests** (as executed on macOS; 5 further Windows-only cases sit behind `cfg(windows)` and are not compiled here). All gates (`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe`) pass. Win32 runtime and release artifacts await Windows verification.
 >
 > **Platform scope: Windows only.** The development machine is macOS, so Win32 code cannot be compiled or verified there — every runtime acceptance must be marked "pending Windows verification".
 
@@ -35,7 +35,7 @@
 
 **One-line positioning**: install it and Windows gets a macOS-like desktop; close it when you no longer want it, and not a byte of the system was ever touched.
 
-**Current version**: `0.0.1` ([`VERSION`](./VERSION)) ｜ **Stage**: M7 code complete, runtime acceptance pending on Windows ｜ **License**: MIT
+**Current version**: `1.0.0` ([`VERSION`](./VERSION)) ｜ **Stage**: M7 code complete, runtime acceptance pending on Windows ｜ **License**: MIT
 
 ### 1.1 The name
 
@@ -135,7 +135,7 @@ All five parts are **independent borderless windows**, each `SetParent`-ed into 
 | Depends on undocumented Win32 APIs | The `0x052C` message and virtual desktop COM interfaces may break in system updates | Pin Windows versions; degrade to a bottom-most ordinary window on failure |
 | "Minimize to dock" requires hooking other processes | Inherently unreliable; may be blocked by anti-cheat or security software | Degrade to "do not intercept minimize"; dock acts as launcher only |
 | Development machine is macOS | Cannot compile or run Win32 code locally | Type-checking is only partial evidence; runtime acceptance must be marked "pending Windows verification" |
-| `0.0.1` — nothing implemented | Everything | None |
+| No signed installer artifact yet | `1.0.0` is source-only; there is nothing installable to distribute | Build and code-sign on a Windows 10/11 machine before releasing |
 
 ---
 
@@ -346,7 +346,7 @@ Verify:
 Output:
 
 ```text
-desop 0.0.1
+desop 1.0.0
 ```
 
 ### 7.2 Distribution packages
@@ -386,7 +386,7 @@ The commands below are implemented in code. Win32 runtime behaviour still requir
 .\desop.exe --status
 ```
 
-Code-level baseline: M7 (release operations) is complete, all gates (`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe`) pass, and 290 Rust unit tests pass. Runtime output and installer artifacts are not yet verified on Windows.
+Code-level baseline: M7 (release operations) is complete, all gates (`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe`) pass, and 288 Rust unit tests pass on macOS (293 `#[test]` attributes exist in source; 5 are Windows-only and compiled out here). Runtime output and installer artifacts are not yet verified on Windows.
 
 ---
 
@@ -447,14 +447,14 @@ Desop exposes a minimal HTTP API for external control (**two endpoints only**, d
 | `/events` | GET | SSE event stream (part toggles, config changes) |
 
 ```bash
-curl http://127.0.0.1:8765/health
+curl http://127.1.0.0:8765/health
 ```
 
 Response:
 
 ```json
 {
-  "version": "0.0.1",
+  "version": "1.0.0",
   "parts": {
     "dock": true,
     "menubar": true,
@@ -486,7 +486,7 @@ Rate limits and quotas: none (loopback).
 ```text
 Desop/
 ├── Cargo.toml              # workspace root
-├── VERSION                 # single source of version (0.0.1)
+├── VERSION                 # single source of version (1.0.0)
 ├── Cargo.lock
 ├── tauri.conf.json         # Tauri config (frontendDist -> ui/dist)
 ├── build.rs                # tauri-build
@@ -605,7 +605,7 @@ Security policy: see [SECURITY.md](./SECURITY.md).
 
 ## 16. Changelog
 
-Versions follow Semantic Versioning and the Keep a Changelog structure. Current version: `0.0.1`, M7 code complete.
+Versions follow Semantic Versioning and the Keep a Changelog structure. Current version: `1.0.0`, M7 code complete.
 
 Full history: [CHANGELOG.md](./CHANGELOG.md).
 
@@ -613,16 +613,18 @@ Full history: [CHANGELOG.md](./CHANGELOG.md).
 
 ## 17. Future Roadmap
 
-| Item | Code state | Runtime / release state | Target version |
+| Item | Code state | Runtime / release state | Delivered in |
 |---|---|---|---|
-| M0 baseline | Complete | Gates established | `0.0.1` |
-| M1 window foundation | Complete | Pending Win32 acceptance | `0.0.1` |
-| M2 Dock + menu bar | Complete | Pending Win32 acceptance | `0.0.1` |
-| M3 Ten widget types | Complete | Pending Win32 acceptance | `0.0.1` |
-| M4 Wallpaper + dynamic island | Complete | Pending Win32 acceptance | `0.0.1` |
-| M5 Multi-monitor + themes + gestures | Complete | Pending Win32 acceptance | `0.0.1` |
-| M6 Installer and portable build | Complete | Pending artifact verification | `0.0.1` |
-| M7 Auto-update and operations | Complete | Pending release workflow verification | `0.0.1` |
+| M0 baseline | Complete | Gates established | `1.0.0` |
+| M1 window foundation | Complete | Pending Win32 acceptance | `1.0.0` |
+| M2 Dock + menu bar | Complete | Pending Win32 acceptance | `1.0.0` |
+| M3 Ten widget types | Complete | Pending Win32 acceptance | `1.0.0` |
+| M4 Wallpaper + dynamic island | Complete | Pending Win32 acceptance | `1.0.0` |
+| M5 Multi-monitor + themes + gestures | Complete | Pending Win32 acceptance | `1.0.0` |
+| M6 Installer and portable build | Complete | Pending artifact verification | `1.0.0` |
+| M7 Auto-update and operations | Complete | Pending release workflow verification | `1.0.0` |
+
+> The first releasable version is `1.0.0`: every milestone from M0 to M7 ships inside that single version, and no intermediate `0.x` release existed. The repeated `1.0.0` in "Delivered in" therefore does not mean the milestones shipped simultaneously.
 
 ---
 

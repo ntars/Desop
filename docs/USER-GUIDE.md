@@ -1,4 +1,4 @@
-# Desop 使用手册（0.0.1）
+# Desop 使用手册（1.0.0）
 
 面向**使用者**，不是开发者。开发构建请看 [README](../README.md)。
 
@@ -10,7 +10,7 @@
 
 ### 1. 安装包（推荐）
 
-下载 `Desop_0.0.1_x64-setup.exe`，双击一路下一步。
+下载 `Desop_1.0.0_x64-setup.exe`，双击一路下一步。
 
 - **不需要管理员权限**：装到 `%LOCALAPPDATA%\Desop`，注册表只写 `HKCU`。
 - 安装包内置 WebView2 引导：系统没有 WebView2 时会自动下载安装（要联网）。
@@ -18,7 +18,7 @@
 
 ### 2. 绿色版（免安装）
 
-下载 `Desop-0.0.1-portable.zip`，解压到任意目录，双击 `desop.exe`。
+下载 `Desop-1.0.0-portable.zip`，解压到任意目录，双击 `desop.exe`。
 
 - 配置、快照、图标缓存全在 `data\` 子目录里——**拷走整个文件夹就是完整迁移**。
 - 整个文件夹可以放 U 盘、OneDrive、`D:\Tools\Desop`，路径里有中文也能用。

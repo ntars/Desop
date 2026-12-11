@@ -14,7 +14,7 @@
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
 
-> **当前状态：`0.0.1`，M7（发布运营）8/8 卡代码落地，M0–M7 全周期完成。** Rust 侧 **17426 行**、前端 **6119 行 TypeScript**、**290 个单元测试**。门禁 `fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe` 均 PASS。Win32 运行期与发布产物待 Windows 环境验收。
+> **当前状态：`1.0.0`，M7（发布运营）8/8 卡代码落地，M0–M7 全周期完成。** Rust 侧 **17426 行**、前端 **6119 行 TypeScript**、**288 个单元测试**（macOS 实跑；另有 5 个 Windows 专属用例在 `cfg(windows)` 下不参与本机编译）。门禁 `fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe` 均 PASS。Win32 运行期与发布产物待 Windows 环境验收。
 >
 > **平台范围：仅 Windows。** 开发机是 macOS，Win32 API 无法在本机编译验证——所有运行期验收都必须标注「待 Windows 环境验证」。
 
@@ -35,7 +35,7 @@
 
 **一句话定位**：装了就有一个像 macOS 的 Windows 桌面，不想用了关掉就行，系统一个字节都没被改动。
 
-**当前版本**：`0.0.1`（[`VERSION`](./VERSION)）｜**阶段**：M7 代码完成，运行期验收待 Windows｜**许可**：MIT
+**当前版本**：`1.0.0`（[`VERSION`](./VERSION)）｜**阶段**：M7 代码完成，运行期验收待 Windows｜**许可**：MIT
 
 ### 1.1 名字
 
@@ -135,7 +135,7 @@ Windows 的桌面美化已有 MyDockFinder、TranslucentTB、Rainmeter、Wallpap
 | 依赖未文档化 Win32 API | `0x052C` 消息、虚拟桌面 COM 接口可能随系统更新失效 | 固定 Windows 版本，失败时降级为普通置底窗口 |
 | 「最小化到 Dock」需钩子别的进程 | 本质不可靠，可能被反作弊/安全软件拦截 | 降级为「不接管最小化」，仅提供 Dock 启动器功能 |
 | 开发机为 macOS | 无法本机编译运行 Win32 代码 | 类型检查只算部分证据，运行期必须标「待 Windows 环境验证」 |
-| 当前 `0.0.1` | Win32 运行期未在本机验证；Gate 六项门禁全通过 | 在 Windows 10/11 实机验收运行期行为与发布产物 |
+| 发布产物未签名、未在目标环境验证 | 当前 `1.0.0` 只能源码构建，没有可直接安装分发的东西 | 在 Windows 10/11 实机构建并完成代码签名后再发布 |
 
 ---
 
@@ -346,7 +346,7 @@ cargo tauri build
 输出：
 
 ```text
-desop 0.0.1
+desop 1.0.0
 ```
 
 ### 7.2 安装包
@@ -391,7 +391,7 @@ desop 0.0.1
 预期输出（Windows 实机）：
 
 ```text
-[INFO] Desop 0.0.1 启动
+[INFO] Desop 1.0.0 启动
 [INFO] 已加载配置：C:\Users\ntars\AppData\Roaming\Desop\config.json
 [INFO] 部件：dock=on menubar=off widgets=off island=off wallpaper=off
 [INFO] 已嵌入桌面层（WorkerW: 0x000A1234）
@@ -457,14 +457,14 @@ Desop 提供极简 HTTP API 用于外部控制（**仅两个端点**，C-4 裁�
 | `/events` | GET | SSE 事件推送（部件切换、配置变更） |
 
 ```bash
-curl http://127.0.0.1:8765/health
+curl http://127.1.0.0:8765/health
 ```
 
 响应：
 
 ```json
 {
-  "version": "0.0.1",
+  "version": "1.0.0",
   "parts": {
     "dock": true,
     "menubar": true,
@@ -496,7 +496,7 @@ curl http://127.0.0.1:8765/health
 ```text
 Desop/
 ├── Cargo.toml              # workspace 根
-├── VERSION                 # 版本单一源（0.0.1）
+├── VERSION                 # 版本单一源（1.0.0）
 ├── Cargo.lock
 ├── tauri.conf.json         # Tauri 配置（frontendDist 指向 ui/dist）
 ├── build.rs                # tauri-build
@@ -609,7 +609,7 @@ Desop/
 | 「最小化到 Dock」需钩子，本质不可靠 | 窗口最小化行为 | 默认关闭该功能 | [TODO.md](./TODO.md) |
 | 未文档化 API 可能随系统更新失效 | 桌面层嵌入 | 降级为普通置底窗口 | [TODO.md](./TODO.md) |
 
-**当前限制**：`0.0.1` M7 代码完成；Win32 运行期与发布产物待 Windows 环境验证。
+**当前限制**：`1.0.0` M7 代码完成；Win32 运行期与发布产物待 Windows 环境验证。
 
 **未实现功能**
 
@@ -627,7 +627,7 @@ Desop/
 
 ## 十六、更新日志
 
-版本变更遵循语义化版本与 Keep a Changelog 结构。当前 `0.0.1`。
+版本变更遵循语义化版本与 Keep a Changelog 结构。当前 `1.0.0`。
 
 完整记录见 [CHANGELOG.md](./CHANGELOG.md)。历史两代实现（纯 Go 标准库、Python + PySide6）的变更条目一并保留，标注为已归档。
 
@@ -637,16 +637,18 @@ Desop/
 
 > 下列内容为计划项，非交付承诺；实际范围与时间以发布记录为准。
 
-| 计划项 | 状态 | 目标版本 |
+| 计划项 | 状态 | 交付版本 |
 |---|---|---|
-| M0 定基：仓库归零，门禁成立 | 已完成 | `0.0.1` |
-| M1 窗口基础：无边框窗口 + 桌面层嵌入 | 已完成 | `0.1.0` |
-| M2 Dock + 菜单栏 | 已完成 | `0.2.0` |
-| M3 十类小组件 | 已完成 | `0.3.0` |
-| M4 壁纸引擎 + 灵动岛 | 已完成 | `0.4.0` |
-| M5 多屏 + 主题 + 手势 | 已完成 | `0.5.0` |
-| M6 安装包与绿色版 | 已完成 | `0.6.0` |
-| M7 自动更新与运营 | 代码完成，运行期验收待 Windows | `0.7.0` |
+| M0 定基：仓库归零，门禁成立 | 已完成 | `1.0.0` |
+| M1 窗口基础：无边框窗口 + 桌面层嵌入 | 已完成 | `1.0.0` |
+| M2 Dock + 菜单栏 | 已完成 | `1.0.0` |
+| M3 十类小组件 | 已完成 | `1.0.0` |
+| M4 壁纸引擎 + 灵动岛 | 已完成 | `1.0.0` |
+| M5 多屏 + 主题 + 手势 | 已完成 | `1.0.0` |
+| M6 安装包与绿色版 | 已完成 | `1.0.0` |
+| M7 自动更新与运营 | 代码完成，运行期验收待 Windows | `1.0.0` |
+
+> 首个可发布版本即 `1.0.0`，M0–M7 全部里程碑在同一版本内交付，**不设 `0.x` 中间发布号**。因此上表「交付版本」列全为 `1.0.0`，不表示里程碑之间没有先后。
 
 ---
 

@@ -50,7 +50,7 @@ cargo run -q -p xtask -- package --green
 目录内容：
 
 ```text
-Desop-0.0.1-portable/
+Desop-1.0.0-portable/
 ├─ desop.exe               主程序（单文件即可运行）
 ├─ desop-watchdog.exe      守护进程（可删，删了不自动恢复）
 ├─ desop-portable.txt      便携标记 → 配置写 data\

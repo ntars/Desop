@@ -15,9 +15,60 @@
 
 ---
 
-## [0.0.1] — 当前版本（Rust + Tauri 重写）
+## [1.0.0] - 2026-12-11（Rust + Tauri 重写，首个正式版）
 
-> 从零重建的新仓库。M0–M6 累计 **77 张任务卡**全部代码落地，`cargo run -q -p xtask -- gate` → **ALL PASS**。
+> 从零重建的新仓库。M0–M7 累计 **85 张任务卡**全部代码落地，`cargo run -q -p xtask -- gate` → **ALL PASS**。
+>
+> 内部迭代期间本文件曾以 `0.0.1` 记这个仓库；该号**从未发布**（无 tag、无安装包产物），按全局版本规则收敛为 `1.0.0`，不保留 `0.0.1` 作为发布条目。
+
+### 这个产品是什么
+
+为 Windows 提供一套 macOS 风格的桌面：底部程序坞、顶部菜单栏、桌面小组件与灵动岛，外加一个壁纸引擎。
+
+它是**单个普通用户态程序**（Tauri 2 打包），不是系统级替换：**不替换系统组件、不注入系统进程、不改注册表外观项**。不想用了关掉就恢复原桌面，系统一个字节都没被改动。
+
+### 五个部件
+
+| 部件 | 位置 | 独立开关 |
+|---|---|---|
+| Dock | 屏幕底 / 左 / 右 | 有 |
+| 菜单栏 | 屏幕顶部全宽 | 有 |
+| 桌面小组件 | 桌面层（嵌入 WorkerW） | 有 |
+| 灵动岛 | 屏幕顶部居中 | 有 |
+| 壁纸引擎 | 桌面层 | 有 |
+
+五个部件共用一个编排器（五层 ORDER + `register` / `ordered` / `destroy_all`），任何一个都能单独关掉而不影响其余四个——这是它被称为「一个程序」而不是「五个程序」的唯一理由。
+
+### 首次发布包含的能力
+
+- **Dock**：图标行、放大效果、运行中标记、固定与拖放、逐屏位置（底 / 左 / 右）。
+- **菜单栏**：全宽顶栏、活动窗口菜单、系统托盘图标、时钟与状态项。
+- **桌面小组件**：嵌入 WorkerW 层的桌面层组件，随壁纸层一起被系统置换。
+- **灵动岛**：顶部居中胶囊，按事件展开 / 收起，手势与热区可配。
+- **壁纸引擎**：桌面层视频 / 静帧壁纸，逐屏独立。
+- **主题与多屏**：亮暗自动跟随 + 自定义强调色；逐屏配置与快照，显示器热插拔后按屏恢复；Per-Monitor DPI V2。
+- **工程设施**：`xtask` 门禁（`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe`）、视觉基线、验收脚本、命令行组件开关、守护进程与看门狗。
+
+### 实测（本版发布时现场跑出）
+
+- `cargo run -q -p xtask -- gate` → **ALL PASS**（`fmt` / `clippy` / `test` / `version` / `acceptance` / `unsafe` 六项）
+- 单元测试：`cargo test --workspace` → **288 passed / 0 failed**（macOS 实跑）
+- 规模：Rust **17426 行**、前端 **6119 行 TypeScript**
+
+### 诚实标注：运行期未在 Windows 上验收
+
+开发机是 macOS，**Win32 API 无法在本机编译验证**，因此：
+
+- 所有运行期结论（Dock 是否真的贴住任务栏、WorkerW 嵌入是否稳定、DPI 切换是否跟手）都标「待 Windows 环境验证」，不写成「已完成」。
+- 本版**没有发布安装包产物**：M7 的打包与签名流程需要 Windows 环境与代码签名证书，两者当前都不具备。
+
+这一条不因为门禁全绿而改写——门禁只证明代码自洽，不证明它在 Windows 上表现正确。
+
+### 已知限制
+
+- **仅 Windows**（10 / 11）。macOS / Linux 不构建。
+- 不做完整的 Wallpaper Engine 场景格式兼容（那是重写一个引擎）；只支持视频与静帧壁纸。
+- 自动更新未接（需要签名与发布通道）。
 
 ### Added — M0 定基（5 卡）
 
@@ -82,9 +133,19 @@
 - Per-Monitor DPI V2 补全：壁纸窗口 `ScaleFactorChanged → new_inner_size` 建议矩形重设；设置页显示当前 `devicePixelRatio`
 - 命令行组件开关（`app/cli.rs`）、守护进程与看门狗（`daemon/`）
 
+### Added — M7 发布运营（8 卡）
+
+- 打包与交付骨架：`xtask package`、安装器配置、发布产物清单
+- `sync-version` 单一真源同步：`VERSION` → `Cargo.toml` / `tauri.conf.json` / `ui/package.json`（`--check` 模式供门禁调用）
+- 验收台账与 `check-unsafe` 门禁：`unsafe` 块新增必须逐条登记
+- 发布说明模板与回滚说明（回滚 = 关掉程序，无系统残留需清理）
+
+> M7 的**产物与运行期验收**没有完成：签名需要证书，安装器需要在 Windows 上跑一遍。卡片「代码落地」不等于「可发布」，两者在 `PROGRESS.md` 中分开记。
+
 ### Added — 工程设施
 
-- 单元测试 **165 个** `#[test]`，覆盖配置、主题、快照、编排、热键映射、平台逻辑
+- 单元测试：源码共 **293 个** `#[test]`，macOS 上实跑 **288 个全通过**；差的 5 个在 `platform::win32` 下，被 `#[cfg(windows)] pub mod win32` 排除，只在 Windows 目标编译（M6 收口时实跑 165 个，M7 补发布链与系统层用例）
+- 口径说明：此前 README / 状态报告里的「290」是 `#[test]` 属性的旧计数，既不是当前属性数（293），也不是实跑数（288）。本版起统一按「实跑数」写，并注明 Windows 专属用例的差额，避免同一仓库出现两个都对不上的数字
 - `xtask` 门禁：`cargo run -q -p xtask -- gate` → ALL PASS
 - 视觉基线（`docs/visual-baseline/`）、验收脚本（`scripts/acceptance/`）
 
@@ -139,5 +200,5 @@
 
 ---
 
-[未发布]: https://github.com/ntars/Desop/compare/v0.0.1...HEAD
-[0.0.1]: https://github.com/ntars/Desop/releases/tag/v0.0.1
+[未发布]: https://github.com/ntars/Desop/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/ntars/Desop/releases/tag/1.0.0
