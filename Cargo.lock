@@ -739,7 +739,7 @@ dependencies = [
 
 [[package]]
 name = "desop"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -4669,7 +4669,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "hex",
